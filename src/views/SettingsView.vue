@@ -22,6 +22,9 @@
           <h2 id="search-title">Preferencias de búsqueda</h2>
           <p>Elige las edades y la distancia de los perfiles que quieres descubrir.</p>
         </header>
+        <div class="setting-row">
+          <h3>Personas que te interesan</h3><RouterLink class="pill secondary" to="/perfil/editar">Editar preferencias del perfil</RouterLink>
+        </div>
         <form v-if="preferences" @submit.prevent="save">
           <div class="setting-row">
             <label for="age-min">Edad mínima</label>
@@ -55,13 +58,54 @@
         </div>
       </section>
 
+      <section v-else-if="section === 'blocks'" aria-labelledby="blocks-title">
+        <header><h2 id="blocks-title">Perfiles bloqueados</h2><p>Administra las personas que bloqueaste en Rate&amp;Rated.</p></header>
+        <p v-if="blocksLoading" class="feedback muted" role="status">Cargando bloqueos…</p>
+        <p v-else-if="!blocks.length && !blocksError" class="feedback muted">Aún no has bloqueado ningún perfil.</p>
+        <p v-if="blocksError" class="feedback error" role="alert">{{ blocksError }}</p>
+        <p v-if="blocksNotice" class="feedback" role="status">{{ blocksNotice }}</p>
+        <div v-for="profile in blocks" :key="profile.id" class="setting-row">
+          <h3>{{ profile.name }}</h3>
+          <button type="button" class="pill secondary" :disabled="unblocking !== null" @click="unblock(profile)">Desbloquear</button>
+        </div>
+      </section>
+
+      <section v-else-if="section === 'notifications'" aria-labelledby="notifications-title">
+        <header><h2 id="notifications-title">Notificaciones</h2></header>
+        <div class="setting-row"><h3>Actividad de tu cuenta</h3><RouterLink class="pill secondary" to="/notificaciones">Ver notificaciones</RouterLink></div>
+      </section>
+      <section v-else-if="section === 'legal'" aria-labelledby="legal-title">
+        <header><h2 id="legal-title">Privacidad y términos</h2></header>
+        <div class="setting-row"><h3>Aviso de privacidad</h3><button class="pill secondary" @click="legal = 'privacy'">Consultar</button></div>
+        <div class="setting-row"><h3>Términos de uso</h3><button class="pill secondary" @click="legal = 'terms'">Consultar</button></div>
+      </section>
       <section v-else aria-labelledby="account-title">
         <header><h2 id="account-title">Cuenta</h2></header>
+        <div class="setting-row"><h3>Correo electrónico</h3><span>{{ auth.user?.email }}</span></div>
+        <div class="setting-row"><h3>Contraseña</h3><RouterLink class="pill secondary" :to="{ name: 'ForgotPassword' }">Restablecer</RouterLink></div>
         <div class="setting-row"><h3>Mi perfil</h3><RouterLink class="pill secondary" to="/perfil">Ver perfil</RouterLink></div>
+        <div class="setting-row"><h3>Eliminar cuenta</h3><button type="button" class="pill secondary" @click="openDeletion">Solicitar eliminación</button></div>
         <div class="setting-row"><h3>Sesión</h3><button type="button" class="pill secondary" :disabled="busy !== null" @click="signOut">Cerrar sesión</button></div>
       </section>
 
-      <template v-if="section !== 'account'">
+      <dialog ref="deletionDialog" aria-labelledby="delete-title" @cancel="deleting && $event.preventDefault()" @close="deletionPassword = ''">
+        <form class="delete-form" @submit.prevent="deleteAccount">
+          <h2 id="delete-title">Eliminar mi cuenta</h2>
+          <p>Tu cuenta se deshabilitará al enviar la solicitud de eliminación.</p>
+          <label>Confirma tu contraseña
+            <input v-model="deletionPassword" type="password" autocomplete="current-password" required />
+          </label>
+          <p v-if="deletionError" class="error" role="alert">{{ deletionError }}</p>
+          <div class="form-actions">
+            <button type="button" class="pill secondary" :disabled="deleting" @click="deletionDialog?.close()">Cancelar</button>
+            <button type="submit" class="pill primary" :disabled="deleting || !deletionPassword">Confirmar eliminación</button>
+          </div>
+        </form>
+      </dialog>
+
+      <LegalModal :type="legal" @close="legal = null" />
+
+      <template v-if="section === 'search' || section === 'privacy'">
         <p v-if="loading" class="feedback muted" role="status">Cargando ajustes…</p>
         <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
         <button v-if="!loading && !preferences" type="button" class="pill secondary feedback" @click="load">Reintentar</button>
@@ -72,12 +116,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import LegalModal from '../components/LegalModal.vue'
 import discoverIcon from '../assets/figma/498c5.svg'
 import pinIcon from '../assets/figma/baf32.svg'
 import profileIcon from '../assets/figma/d53b5.svg'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { requestBlocks, type BlockedProfile } from '../services/blocks'
 import { loadMyProfile, saveProfilePreferences } from '../services/profiles'
 import { loadLocationConsent, revokeDiscoveryLocation } from '../services/discovery'
 
@@ -93,14 +139,92 @@ const error = ref('')
 const notice = ref('')
 
 const groups = [
-  { label: 'Tu perfil', items: [{ id: 'search', label: 'Preferencias de búsqueda', icon: discoverIcon }] },
+  { label: 'Descubrimiento', items: [{ id: 'search', label: 'Preferencias de búsqueda', icon: discoverIcon }] },
+  { label: 'Privacidad y seguridad', items: [
+    { id: 'privacy', label: 'Ubicación', icon: pinIcon },
+    { id: 'blocks', label: 'Perfiles bloqueados', icon: profileIcon },
+    { id: 'legal', label: 'Privacidad y términos', icon: pinIcon },
+  ] },
   { label: 'Tu cuenta', items: [
-    { id: 'privacy', label: 'Privacidad y ubicación', icon: pinIcon },
     { id: 'account', label: 'Cuenta', icon: profileIcon },
+    { id: 'notifications', label: 'Notificaciones', icon: profileIcon },
   ] },
 ] as const
 type Section = typeof groups[number]['items'][number]['id']
 const section = ref<Section>(route.query.seccion === 'privacidad' ? 'privacy' : 'search')
+const deletionDialog = ref<HTMLDialogElement | null>(null)
+const deletionPassword = ref('')
+const deletionError = ref('')
+const deleting = ref(false)
+
+function openDeletion() {
+  deletionError.value = ''
+  deletionDialog.value?.showModal()
+}
+
+async function deleteAccount() {
+  if (!auth.token || !deletionPassword.value || deleting.value) return
+  deleting.value = true
+  deletionError.value = ''
+  try {
+    const api = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
+    const response = await fetch(api.replace(/\/$/, '') + '/users/me/deletion-requests', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + auth.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: deletionPassword.value, confirmDeletion: true }),
+    })
+    if (!response.ok) {
+      const data = await response.json().catch(() => null)
+      throw new Error(data?.message ?? 'No pudimos solicitar la eliminación.')
+    }
+    deletionDialog.value?.close()
+    signOut()
+  } catch (cause) {
+    deletionError.value = cause instanceof Error ? cause.message : 'No pudimos solicitar la eliminación.'
+  } finally {
+    deleting.value = false
+  }
+}
+
+const legal = ref<'privacy' | 'terms' | null>(null)
+const blocks = ref<BlockedProfile[]>([])
+const blocksError = ref('')
+const blocksNotice = ref('')
+const blocksLoading = ref(false)
+const unblocking = ref<string | null>(null)
+watch(section, async (value) => {
+  const token = auth.token
+  if (value !== 'blocks' || !token) return
+  blocksLoading.value = true
+  blocksError.value = ''
+  blocksNotice.value = ''
+  try {
+    const response = await requestBlocks(token)
+    blocks.value = await response.json()
+  } catch (cause) {
+    blocksError.value = cause instanceof Error ? cause.message : 'No pudimos cargar tus bloqueos.'
+  } finally {
+    blocksLoading.value = false
+  }
+})
+
+async function unblock(profile: BlockedProfile) {
+  const token = auth.token
+  if (!token || unblocking.value) return
+  unblocking.value = profile.id
+  blocksError.value = ''
+  blocksNotice.value = ''
+  try {
+    await requestBlocks(token, 'DELETE', profile.id)
+    blocks.value = blocks.value.filter(item => item.id !== profile.id)
+    blocksNotice.value = 'Perfil desbloqueado.'
+  } catch (cause) {
+    blocksError.value = cause instanceof Error ? cause.message : 'No pudimos desbloquear el perfil.'
+  } finally {
+    unblocking.value = null
+  }
+}
+
 const query = ref('')
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const visibleGroups = computed(() => groups
@@ -244,4 +368,9 @@ input[type="number"] { width: 100px; }
   .menu-group { margin-top: 14px; }
   .settings-content { margin: 0; }
 }
+dialog { margin:auto; width:min(440px, calc(100% - 28px)); border:1px solid var(--rm-border); border-radius:18px; padding:20px; color:var(--rm-text); }
+dialog::backdrop { background:#14121470; }
+.delete-form, .delete-form label { display:grid; gap:10px; }
+.delete-form input { width:100%; }
+.delete-form .form-actions { gap:8px; flex-wrap:wrap; }
 </style>

@@ -14,12 +14,15 @@
       <span class="initials" aria-hidden="true">{{ accountName.slice(0, 2).toUpperCase() }}</span>
       <span>{{ accountName }}<small v-if="isVerified">Cuenta verificada</small></span>
     </RouterLink>
+    <button v-if="auth.isAuthenticated" type="button" class="sign-out" @click="signOut">
+      Cerrar sesión
+    </button>
   </aside>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
 import { useVerificationStore } from '../../stores/verification'
 import { loadMyProfile } from '../../services/profiles'
@@ -32,6 +35,7 @@ import profileIcon from '../../assets/figma/d53b5.svg'
 
 const props = defineProps<{ name?: string }>()
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const verification = useVerificationStore()
 const profileName = ref('')
@@ -54,6 +58,11 @@ watch([() => auth.token, () => route.name === 'MyProfile'], async ([token, ownPr
   }
 }, { immediate: true })
 
+function signOut() {
+  auth.logout()
+  return router.replace({ name: 'Login' })
+}
+
 const navigation = [
   { to: '/descubrir', label: 'Descubrir', icon: discoverIcon, routes: ['Discover'] },
   { to: '/chats', label: 'Mensajes', icon: messagesIcon, routes: ['Chats', 'Chat'] },
@@ -75,6 +84,7 @@ nav a img { filter: brightness(0); }
 nav a.selected img { filter: brightness(0) invert(1); }
 .account { display: flex; gap: 12px; align-items: center; margin-top: auto; font-size: 13px; overflow-wrap: anywhere; color: var(--rm-text); text-decoration: none; }
 .account:hover { color: var(--rm-accent-dark); }
+.sign-out { align-self: center; min-height: 44px; padding: 7px 14px; border: 1px solid var(--rm-text); border-radius: 999px; background: white; color: var(--rm-text); font: inherit; cursor: pointer; }
 small { display: block; color: #6e6668; font-size: 12px; }
 .initials { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 50%; color: #fff; background: #b91f32; font-family: var(--font-heading); }
 @media (max-width: 900px) {
@@ -85,5 +95,6 @@ small { display: block; color: #6e6668; font-size: 12px; }
   nav a.selected { color: var(--rm-accent-dark); background: var(--rm-surface-active); }
   nav a.selected img { filter: brightness(0); }
   .account { display: none; }
+  .sign-out { display: none; }
 }
 </style>

@@ -179,6 +179,10 @@
 
         <button type="submit" class="btn-primary" :disabled="!rating || blocked">Enviar reseña</button>
       </form>
+      <footer v-if="!chat.useMocks && conv.otherUserId && ['published', 'waiting'].includes(state)">
+        <ReportButton type="profile" :target-id="conv.otherUserId" label="Bloquear o reportar perfil"
+          @blocked="router.replace('/citas')" />
+      </footer>
     </div>
 
     <div v-else class="not-found">
@@ -190,7 +194,8 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import ReportButton from '../components/ReportButton.vue'
 import StarRating from '../components/dates/StarRating.vue'
 import { useChatStore } from '../stores/chat'
 import { useDatesStore } from '../stores/dates'
@@ -200,6 +205,7 @@ import { reviewState } from '../utils/reviews'
 import { findProhibited, maskProhibited, maskWord } from '../utils/moderation'
 
 const route = useRoute()
+const router = useRouter()
 const chat = useChatStore()
 const dates = useDatesStore()
 

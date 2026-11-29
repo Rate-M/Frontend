@@ -48,7 +48,7 @@
         <p class="counter">Perfil {{ currentIndex + 1 }} de {{ profiles.length }}</p>
 
         <div class="stage" :class="{ 'leave-like': leaving === 'like', 'leave-pass': leaving === 'pass' }">
-          <ProfileCard :key="current.id" :profile="current" :stamp="leaving" :reportable="!useMocks" />
+          <ProfileCard :key="current.id" :profile="current" :stamp="leaving" :reportable="!useMocks" @blocked="removeBlockedProfile" />
         </div>
 
         <div class="actions">
@@ -117,6 +117,10 @@ const profiles = ref<DiscoverProfile[]>(useMocks ? [...mockProfiles] : [])
 const currentIndex = ref(0)
 const leaving = ref<'like' | 'pass' | null>(null)
 const matched = ref<DiscoverProfile | null>(null)
+
+function removeBlockedProfile() {
+  profiles.value.splice(currentIndex.value, 1)
+}
 
 const current = computed(() => profiles.value[currentIndex.value] ?? null)
 

@@ -32,6 +32,8 @@
           </ul>
         </template>
       </section>
+      <ReportButton v-if="auth.user?.id !== String(route.params.id)" type="profile"
+        :target-id="String(route.params.id)" label="Bloquear o reportar perfil" @blocked="router.replace('/descubrir')" />
     </template>
   </main>
 </template>
@@ -39,12 +41,14 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import ProfilePhotoStories from '../components/profile/ProfilePhotoStories.vue'
-import { useRoute } from 'vue-router'
+import ReportButton from '../components/ReportButton.vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { loadPublicProfile } from '../services/profiles'
 
 const auth = useAuthStore()
 const route = useRoute()
+const router = useRouter()
 const profile = ref<Awaited<ReturnType<typeof loadPublicProfile>> | null>(null)
 const loading = ref(true)
 

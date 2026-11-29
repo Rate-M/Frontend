@@ -52,8 +52,8 @@
 
       <div v-if="reportable" class="report-actions">
         <ProfileReviews :profile-id="profile.id" />
-        <ReportButton type="profile" :target-id="profile.id" label="Reportar perfil" />
-        <ReportButton v-if="photoPath" type="photo" :target-id="profile.id" :photo="photoPath" label="Reportar foto" />
+        <ReportButton type="profile" :target-id="profile.id" label="Bloquear o reportar perfil" @blocked="emit('blocked')" />
+        <ReportButton v-if="photoPath" type="photo" :target-id="profile.id" :photo="photoPath" label="Reportar foto" @blocked="emit('blocked')" />
       </div>
       <p class="bio">{{ profile.bio }}</p>
 
@@ -70,6 +70,7 @@ import ProfileReviews from './ProfileReviews.vue'
 import ReportButton from '../ReportButton.vue'
 import type { DiscoverProfile } from '../../types/discover'
 
+const emit = defineEmits<{ blocked: [] }>()
 const props = defineProps<{
   profile: DiscoverProfile
   reportable?: boolean

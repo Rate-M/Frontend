@@ -55,12 +55,12 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0" />
                 </svg>
-                Reportar perfil
+                Bloquear o reportar perfil
               </button>
             </li>
           </ul>
           <ReportButton v-if="!store.useMocks && conv.otherUserId" ref="profileReportControl"
-            hide-trigger type="profile" :target-id="conv.otherUserId" label="Reportar perfil" />
+            hide-trigger type="profile" :target-id="conv.otherUserId" label="Bloquear o reportar perfil" @blocked="router.replace('/chats')" />
         </div>
       </header>
 
@@ -141,7 +141,7 @@
           <button type="button" @click="messageActionsDialog?.close()">Cerrar</button>
         </div>
       </dialog>
-      <ReportButton v-if="!store.useMocks" ref="reportControl" hide-trigger type="message"
+      <ReportButton v-if="!store.useMocks" ref="reportControl" hide-trigger type="message" @blocked="router.replace('/chats')"
         :target-id="reportTarget" label="Reportar mensaje" />
 
       <UnmatchModal v-if="confirming" :name="conv.name" :loading="unmatching" :error="unmatchError" @cancel="confirming = false" @confirm="doUnmatch" />
