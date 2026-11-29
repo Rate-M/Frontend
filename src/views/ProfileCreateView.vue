@@ -1,7 +1,7 @@
 <template>
   <div class="profile-page">
     <div class="profile-card">
-      <img :src="logoUrl" alt="RateM Dating" class="logo-img" />
+      <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="logo-img" />
 
       <div class="form-header">
         <h1>Crea tu perfil</h1>
@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import logoUrl from '../assets/logo.png'
+import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import ProfileForm from '../components/profile/ProfileForm.vue'
 import { createProfile, saveProfilePreferences } from '../services/profiles'
 import { useAuthStore } from '../stores/auth'
@@ -84,7 +84,7 @@ const retryPreferences = () => {
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 40px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 @media (max-width: 380px) {
@@ -108,7 +108,7 @@ const retryPreferences = () => {
 .form-header h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }

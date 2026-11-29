@@ -154,6 +154,6 @@ defineEmits<{ (e: 'select', id: string): void }>()
   background: var(--rm-text);
   color: #fff;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 </style>

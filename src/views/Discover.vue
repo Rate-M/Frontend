@@ -1,10 +1,10 @@
 <template>
-  <div class="discover-page">
+  <div class="discover-page" :class="{ 'discover-page--location': needsLocation }">
     <div class="discover-shell">
       <header class="topbar">
-        <img :src="logoUrl" alt="RateM Dating" class="logo-img" />
+        <h1 class="desktop-title">Descubrir</h1>
         <div class="top-actions">
-          <NotificationBell />
+          <NotificationBell class="top-bell" />
           
           <router-link to="/lugares" class="icon-btn" aria-label="Lugares para citas">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -17,7 +17,7 @@
               <path d="M5 5h14a2 2 0 012 2v8a2 2 0 01-2 2h-7l-4.500 3.500V17H5a2 2 0 01-2-2V7a2 2 0 012-2z" />
             </svg>
           </router-link>
-          <router-link to="/perfil/editar" class="icon-btn" aria-label="Mi perfil">
+          <router-link to="/perfil" class="icon-btn" aria-label="Mi perfil">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="8.5" r="3.5" />
               <path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" />
@@ -26,16 +26,22 @@
         </div>
       </header>
 
-      <section v-if="needsLocation">
-        <p>Autoriza compartir tu ubicación aproximada para mostrarte perfiles cercanos. Puedes retirar el permiso desde aquí.</p>
+      <section v-if="needsLocation" class="empty location-card" aria-labelledby="location-title">
+        <div class="empty-icon location-icon" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+            <circle cx="12" cy="10" r="2.5" />
+          </svg>
+        </div>
+        <h1 id="location-title">Descubre gente cerca de ti</h1>
+        <p class="location-description">Comparte tu ubicación aproximada para ver perfiles cercanos.</p>
+        <p v-if="error" class="location-error" role="alert">{{ error }}</p>
         <button type="button" class="btn-primary" :disabled="changingLocation" @click="shareLocation">
           {{ changingLocation ? 'Guardando ubicación…' : 'Autorizar y compartir ubicación' }}
         </button>
+        <p class="location-note">Puedes retirar el permiso en Ajustes.</p>
       </section>
-      <button v-if="locationConsent" type="button" class="btn-secondary" :disabled="changingLocation || saving || !!leaving" @click="revokeLocation">
-        Retirar permiso de ubicación
-      </button>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="error && !needsLocation" role="alert">{{ error }}</p>
       <p v-if="loading" role="status">Buscando perfiles…</p>
 
       <template v-else-if="current">
@@ -68,7 +74,7 @@
         <p class="hint">Tip: usa las flechas ← y → del teclado</p>
       </template>
 
-      <section v-else-if="!needsLocation" class="empty">
+      <section v-else-if="!needsLocation" class="empty discovery-empty">
         <div class="empty-icon">
           <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3.5l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 3.5z" />
@@ -77,7 +83,7 @@
         <h1>{{ error ? 'No se pudieron cargar los perfiles' : 'Por hoy es todo' }}</h1>
         <p v-if="!error">Ya viste todos los perfiles cerca de ti. Vuelve más tarde para conocer a más personas.</p>
         <button type="button" class="btn-primary" @click="restart">{{ useMocks ? 'Volver a empezar' : 'Actualizar perfiles' }}</button>
-        <router-link to="/perfil/editar" class="btn-secondary">Ajustar mis preferencias</router-link>
+        <router-link to="/ajustes" class="btn-secondary">Ajustar mis preferencias</router-link>
       </section>
     </div>
 
@@ -87,12 +93,11 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import logoUrl from '../assets/logo.png'
 import ProfileCard from '../components/discover/ProfileCard.vue'
 import MatchModal from '../components/discover/MatchModal.vue'
 import NotificationBell from '../components/notifications/NotificationBell.vue'
 import { useAuthStore } from '../stores/auth'
-import { DiscoveryError, loadDiscovery, saveSwipe, shareDiscoveryLocation, revokeDiscoveryLocation } from '../services/discovery'
+import { DiscoveryError, loadDiscovery, saveSwipe, shareDiscoveryLocation } from '../services/discovery'
 import { useNotificationsStore } from '../stores/notifications'
 import { mockProfiles } from '../types/discover'
 import type { DiscoverProfile } from '../types/discover'
@@ -105,7 +110,6 @@ const loading = ref(!useMocks)
 const saving = ref(false)
 const error = ref('')
 const needsLocation = ref(false)
-const locationConsent = ref(false)
 const changingLocation = ref(false)
 let animation: ReturnType<typeof setTimeout> | undefined
 
@@ -134,7 +138,6 @@ const refresh = async () => {
   try {
     profiles.value = await loadDiscovery(auth.token, controller.signal)
     needsLocation.value = false
-    locationConsent.value = true
     currentIndex.value = 0
   } catch (cause) {
     needsLocation.value = cause instanceof DiscoveryError && cause.code === 'LOCATION_REQUIRED'
@@ -148,8 +151,12 @@ const shareLocation = async () => {
   const token = auth.token
   if (!token || changingLocation.value) return
   error.value = ''
+  if (window.isSecureContext === false) {
+    error.value = 'Abre Rate&Rated con una dirección HTTPS para compartir tu ubicación.'
+    return
+  }
   if (!navigator.geolocation) {
-    error.value = 'El navegador necesita una conexión segura para compartir tu ubicación.'
+    error.value = 'Este navegador no permite compartir tu ubicación.'
     return
   }
 
@@ -157,32 +164,17 @@ const shareLocation = async () => {
   try {
     const position = await new Promise<GeolocationPosition>((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000 })
-    }).catch(() => {
-      throw new DiscoveryError('No pudimos obtener tu ubicación. Revisa los permisos del navegador.', 0)
+    }).catch((cause: GeolocationPositionError) => {
+      const messages: Record<number, string> = {
+        1: 'La ubicación está bloqueada. Permítela en los ajustes de este sitio y vuelve a intentarlo.',
+        2: 'Tu dispositivo no pudo determinar la ubicación. Activa los servicios de localización y vuelve a intentarlo.',
+        3: 'La ubicación tardó demasiado. Vuelve a intentarlo o prueba desde tu celular.',
+      }
+      throw new DiscoveryError(messages[cause.code] ?? 'No pudimos obtener tu ubicación.', 0)
     })
     if (controller.signal.aborted || token !== auth.token) return
-    await shareDiscoveryLocation(token, position.coords, controller.signal, () => {
-      locationConsent.value = true
-    })
+    await shareDiscoveryLocation(token, position.coords, controller.signal)
     await refresh()
-  } catch (cause) {
-    showError(cause)
-  } finally {
-    changingLocation.value = false
-  }
-}
-
-const revokeLocation = async () => {
-  const token = auth.token
-  if (!token || changingLocation.value) return
-  error.value = ''
-  changingLocation.value = true
-  try {
-    await revokeDiscoveryLocation(token, controller.signal)
-    locationConsent.value = false
-    needsLocation.value = true
-    profiles.value = []
-    currentIndex.value = 0
   } catch (cause) {
     showError(cause)
   } finally {
@@ -251,7 +243,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .discover-page {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   justify-content: center;
   padding: 16px 16px 32px;
@@ -260,6 +252,7 @@ onBeforeUnmount(() => {
 .discover-shell {
   width: 100%;
   max-width: 460px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -269,15 +262,13 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.logo-img {
-  width: 120px;
-  height: auto;
+  gap: 8px;
 }
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: clamp(4px, 2vw, 10px);
+  flex-shrink: 0;
 }
 .icon-btn {
   width: 44px;
@@ -329,7 +320,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.04em;
   color: var(--rm-text-secondary);
 }
@@ -390,7 +381,7 @@ onBeforeUnmount(() => {
   text-align: center;
   padding: 40px 24px 28px;
   border-radius: 28px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 .empty-icon {
   width: 72px;
@@ -405,7 +396,7 @@ onBeforeUnmount(() => {
 .empty h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 36px;
   line-height: 1.05;
 }
@@ -414,6 +405,62 @@ onBeforeUnmount(() => {
   line-height: 1.5;
   color: var(--rm-text-secondary);
 }
+.discover-page--location {
+  padding-bottom: 16px;
+}
+
+.discovery-empty {
+  width: min(100%, 460px);
+  margin: auto;
+}
+
+.location-card {
+  width: 100%;
+  margin: auto 0;
+  padding: clamp(24px, 7vw, 40px);
+  background: var(--rm-bg);
+  border: 1px solid var(--rm-border);
+}
+
+.location-card h1 {
+  max-width: 13ch;
+  font-size: clamp(32px, 8vw, 44px);
+  line-height: 1.06;
+}
+
+.location-icon {
+  background: var(--rm-btn-secondary);
+  border: 0;
+}
+
+.location-card p {
+  margin: 0;
+}
+
+.location-description {
+  max-width: 29ch;
+}
+
+.location-card .btn-primary {
+  min-height: 54px;
+  height: auto;
+  padding: 12px 16px;
+  margin-top: 6px;
+  letter-spacing: 0.02em;
+}
+
+.location-card .location-note {
+  font-size: 13px;
+}
+
+.location-card .location-error {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--rm-btn-secondary);
+  color: var(--rm-text);
+}
+
 .btn-primary,
 .btn-secondary {
   width: 100%;
@@ -421,7 +468,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
   display: flex;
@@ -443,7 +490,7 @@ onBeforeUnmount(() => {
   color: var(--rm-text);
 }
 .btn-secondary:hover {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
   color: var(--rm-text);
 }
 
@@ -451,5 +498,45 @@ onBeforeUnmount(() => {
   .hint {
     display: block;
   }
+}
+.desktop-title { font: var(--rm-weight-strong) clamp(18px, 5vw, 24px)/1.15 var(--font-heading); }
+
+@media (min-width: 1080px) {
+  .discover-page { padding: 32px 40px; }
+  .discover-shell { max-width: none; }
+  .desktop-title { display: block; font: var(--rm-weight-strong) 40px/1.15 var(--font-heading); }
+  .counter, .hint { display: none; }
+  .actions { width: min(400px, 46%); align-self: flex-start; }
+  .empty { width: min(100%, 460px); align-self: center; }
+}
+@media (max-width: 900px) {
+  .discover-page { padding: 0 12px; overflow-x: clip; }
+  .discover-shell { max-width: 540px; gap: 10px; }
+  .topbar { min-height: 62px; border-bottom: 1px solid var(--rm-border); }
+  .top-actions { gap: 2px; }
+  .top-actions a:not(.top-bell) { display: none; }
+  .top-actions .icon-btn, .top-actions .top-bell { border-color: transparent; }
+  .counter { font-size: 11px; }
+  .actions {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    margin: 0;
+    gap: 24px;
+    padding: 10px 0 max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--rm-border);
+    background: var(--rm-bg);
+  }
+  .action { gap: 4px; letter-spacing: 0; }
+  .pass-btn, .like-btn { width: 50px; height: 50px; }
+  .round-btn svg { width: 24px; height: 24px; }
+  .empty { width: 100%; margin: 12px 0 20px; padding: 22px 16px; }
+  .empty h1 { font-size: clamp(24px, 6.5vw, 30px); }
+  .empty-icon { width: 52px; height: 52px; }
+  .empty-icon svg { width: 26px; height: 26px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage, .round-btn { transition: none; }
 }
 </style>

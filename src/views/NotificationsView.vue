@@ -2,13 +2,7 @@
   <div class="notif-page">
     <div class="notif-card">
       <header class="head">
-        <router-link to="/descubrir" class="back-btn" aria-label="Volver a descubrir">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </router-link>
         <h1>Notificaciones</h1>
-        <span class="head-spacer" />
       </header>
 
       <p v-if="store.error" role="alert">{{ store.error }}</p>
@@ -79,14 +73,14 @@ const timeAgo = (ts: number) => {
 
 .notif-card {
   width: 100%;
-  max-width: 560px;
+  max-width: var(--rm-content-width);
   display: flex;
   flex-direction: column;
   gap: 20px;
   background: var(--rm-bg);
-  border-radius: 28px;
+  border-radius: var(--rm-panel-radius);
   padding: 28px 24px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .head {
@@ -97,29 +91,12 @@ const timeAgo = (ts: number) => {
 .head h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
-.back-btn,
-.head-spacer {
-  width: 44px;
-  height: 44px;
-}
-.back-btn {
-  border-radius: 999px;
-  border: 1px solid var(--rm-border);
-  color: var(--rm-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  transition: border-color 0.2s;
-}
-.back-btn:hover {
-  border-color: var(--rm-text);
-  color: var(--rm-text);
-}
+
+
 
 .mark-read {
   align-self: flex-end;
@@ -127,7 +104,7 @@ const timeAgo = (ts: number) => {
   background: transparent;
   font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   color: var(--rm-accent-dark);
   cursor: pointer;
   padding: 0;
@@ -185,7 +162,7 @@ const timeAgo = (ts: number) => {
   align-items: center;
   gap: 6px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .heart {
   color: var(--rm-accent);
@@ -218,7 +195,7 @@ const timeAgo = (ts: number) => {
 .empty h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 28px;
 }
 .empty p {
@@ -230,5 +207,9 @@ const timeAgo = (ts: number) => {
   .notif-card {
     padding: 24px 16px 28px;
   }
+}
+@media (min-width: 901px) {
+  .notif-page { padding: 32px clamp(16px, 4vw, 48px) 56px; }
+  .notif-card { box-shadow: none; padding: 0; }
 }
 </style>

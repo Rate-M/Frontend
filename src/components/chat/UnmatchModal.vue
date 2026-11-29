@@ -88,7 +88,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .copy h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 32px;
   line-height: 1.1;
 }
@@ -115,7 +115,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.04em;
   cursor: pointer;
   transition: background 0.2s;
@@ -132,7 +132,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   color: var(--rm-text);
 }
 .btn-secondary:hover {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
 }
 
 @keyframes fade {

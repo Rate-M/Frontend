@@ -1,7 +1,7 @@
 <template>
   <div class="support">
     <aside class="sidebar">
-      <img :src="logo" alt="RateM Dating" class="brand" />
+      <img :src="logo" alt="Rate&amp;Rated Dating" class="brand" />
       <span class="support-label">Soporte</span>
       <nav aria-label="Soporte">
         <button v-for="item in navigation" :key="item.label" type="button"
@@ -121,7 +121,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { getReport, listReports, reportPhotoUrl, reportStatuses, reportTypes, updateReport } from '../services/moderation'
 import type { ReportDetail, ReportRow, ReportStatus, ReportType, ReportsPage } from '../services/moderation'
-import logo from '../assets/support/logo.png'
+import logo from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import reportsIcon from '../assets/support/reports.svg'
 import reviewsIcon from '../assets/support/reviews.svg'
 import messagesIcon from '../assets/support/messages.svg'
@@ -258,7 +258,7 @@ onUnmounted(() => detailRequest?.abort())
 .support { display:grid; grid-template-columns: 220px minmax(0,1fr); min-height:100dvh; font:14px/1.5 var(--font-body); }
 .sidebar { display:flex; align-items:center; flex-direction:column; gap:14px; padding:20px 16px; border-right:1px solid var(--rm-border); }
 .brand { width:150px; height:auto; }
-.support-label { border:1px solid; border-radius:999px; padding:4px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.18em; }
+.support-label { border:1px solid; border-radius:999px; padding:4px 16px; font-size:11px; font-weight:var(--rm-weight-heading); text-transform:uppercase; letter-spacing:.18em; }
 .sidebar nav { width:100%; display:grid; gap:4px; margin-top:16px; }
 .sidebar nav button { display:flex; align-items:center; gap:12px; text-align:left; border:0; border-radius:30px; padding:10px 14px; background:transparent; }
 .sidebar nav button span:nth-child(2) { flex:1; }
@@ -275,7 +275,7 @@ h1 { font-size:44px; line-height:1.15; }
 .search input { min-width:0; width:100%; border:0; background:transparent; font:inherit; }
 .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:24px 0; }
 .metrics div { border:1px solid var(--rm-border); border-radius:16px; padding:16px 20px; }
-dd { margin-top:4px; font-size:36px; font-weight:600; }
+dd { margin-top:4px; font-size:36px; font-weight:var(--rm-weight-strong); }
 .metrics div:first-child dd { color:var(--rm-accent); }
 .filters, .chips, .pagination, .detail-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .filters { margin-bottom:20px; }
@@ -289,9 +289,9 @@ button:disabled { cursor:default; }
 .table-wrap { overflow:auto; border:1px solid var(--rm-border); border-radius:16px; }
 table { width:100%; border-collapse:collapse; min-width:760px; text-align:left; }
 th, td { padding:12px 14px; border-bottom:1px solid var(--rm-border); overflow-wrap:anywhere; }
-th { background:#f5f3f2; color:var(--rm-text-muted); font-weight:500; white-space:nowrap; }
+th { background:#f5f3f2; color:var(--rm-text-muted); font-weight:var(--rm-weight-medium); white-space:nowrap; }
 tr:last-child td { border-bottom:0; }
-.report-link { border:0; background:none; text-decoration:underline; font-weight:600; white-space:nowrap; }
+.report-link { border:0; background:none; text-decoration:underline; font-weight:var(--rm-weight-strong); white-space:nowrap; }
 .pill { display:inline-block; border:1px solid var(--rm-border); padding:3px 8px; border-radius:999px; white-space:nowrap; font-size:12px; }
 .pill.pending { background:var(--rm-accent); color:white; border-color:transparent; }
 .pill.in_review { background:var(--rm-text); color:white; border-color:transparent; }

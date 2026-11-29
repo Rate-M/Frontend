@@ -109,7 +109,7 @@ const attendedText = computed(() =>
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .line.ok {
   color: var(--rm-success);
@@ -162,7 +162,7 @@ const attendedText = computed(() =>
 .link {
   flex-shrink: 0;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-accent-dark);
 }
 
@@ -172,7 +172,7 @@ const attendedText = computed(() =>
   background: var(--rm-text);
   color: #fff;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.03em;
   display: flex;
   align-items: center;

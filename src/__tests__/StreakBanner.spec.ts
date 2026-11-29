@@ -30,13 +30,14 @@ function renderBanner(messages: ChatMessage[], exists = true, streakDays?: numbe
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(now)
   const pinia = createPinia()
-  const router = createRouter({ history: createMemoryHistory(), routes: [] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }] })
   useChatStore(pinia).conversations = exists
     ? [{ id: conversationId, name: 'Alex', photo: '', online: false, unread: 0, messages, streakDays }]
     : []
   return mount(StreakBanner, {
     props: { conversationId },
     global: { plugins: [pinia, router] },
+    attachTo: document.body,
   })
 }
 
@@ -46,57 +47,43 @@ afterEach(() => {
 })
 
 describe('Indicador de racha del chat', () => {
-  it('muestra los días consecutivos y señala cuando ambos ya escribieron hoy', () => {
-    const banner = renderBanner([...messagesOn(1, 'me', 'them'), ...messagesOn(0, 'them', 'me')])
-    expect(banner.get('section').classes()).toContain('done')
-    expect(banner.text()).toContain('2 días seguidos')
-    expect(banner.text()).toContain('Hoy ya cumplieron')
-    expect(banner.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('2')
-    banner.unmount()
-  })
-
-  it('conserva la racha de ayer y marca hoy pendiente con mensajes de un solo lado', () => {
-    const banner = renderBanner([...messagesOn(1, 'me', 'them'), ...messagesOn(0, 'me', 'me')])
-    expect(banner.get('section').classes()).toContain('pending')
-    expect(banner.text()).toContain('1 día seguido')
-    expect(banner.text()).toContain('Escribe hoy para no perder la racha')
-    banner.unmount()
-  })
-
-  it('muestra racha cero después de saltarse un día', () => {
-    const banner = renderBanner(messagesOn(2, 'me', 'them'))
-    expect(banner.text()).toContain('Sin racha por ahora')
-    expect(banner.find('.count').exists()).toBe(false)
-    expect(banner.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('0')
-    banner.unmount()
-  })
-
-  it('habilita la invitación cuando alcanza el umbral configurado', () => {
+  it('oculta el aviso antes de llegar al umbral configurado', () => {
     threshold.value = 5
-    const banner = renderBanner([0, 1, 2, 3].flatMap((day) => messagesOn(day, 'me', 'them')))
-    expect(banner.get('.invite-btn').attributes('disabled')).toBeDefined()
-    expect(banner.get('[role="progressbar"]').attributes('aria-valuemax')).toBe('5')
+    const banner = renderBanner([], true, 4)
+    expect(banner.find('section').exists()).toBe(false)
+    expect(banner.find('.streak-trigger').exists()).toBe(false)
     banner.unmount()
-
-    threshold.value = 4
-    const unlocked = renderBanner([0, 1, 2, 3].flatMap((day) => messagesOn(day, 'me', 'them')))
-    expect(unlocked.get('.invite-btn').attributes('disabled')).toBeUndefined()
-    unlocked.unmount()
   })
 
-  it('mantiene la invitación bloqueada si no hay umbral disponible', () => {
+  it('abre el aviso al desbloquearse y permite cerrarlo y volver a abrirlo', async () => {
+    threshold.value = 5
+    const banner = renderBanner([], true, 3)
+    threshold.value = 3
+    await banner.vm.$nextTick()
+    expect(banner.get('section').isVisible()).toBe(true)
+    expect(banner.get('.streak-trigger').text()).toBe('3')
+    expect(banner.get('.invite-btn').text()).toBe('Invitar a cita')
+
+    await banner.get('.close-btn').trigger('click')
+    expect(banner.get('.streak-trigger').attributes('aria-expanded')).toBe('false')
+    expect(banner.get('section').attributes('style')).toContain('display: none')
+
+    await banner.get('.streak-trigger').trigger('click')
+    expect(banner.get('.streak-trigger').attributes('aria-expanded')).toBe('true')
+    expect(banner.get('section').isVisible()).toBe(true)
+    banner.unmount()
+  })
+
+  it('mantiene el aviso oculto si no hay un umbral disponible', () => {
     threshold.value = null
-    const banner = renderBanner([0, 1, 2, 3, 4].flatMap((day) => messagesOn(day, 'me', 'them')))
-    expect(banner.get('.invite-btn').attributes('disabled')).toBeDefined()
-    expect(banner.text()).toContain('No se pudo verificar la racha mínima')
+    const banner = renderBanner([], true, 5)
+    expect(banner.find('section').exists()).toBe(false)
     banner.unmount()
   })
 
-  it('muestra la racha guardada aunque el historial disponible sea limitado', () => {
+  it('usa la racha guardada aunque el historial disponible sea limitado', () => {
     const banner = renderBanner(messagesOn(0, 'me'), true, 4)
     expect(banner.text()).toContain('4 días seguidos')
-    expect(banner.text()).toContain('La racha se actualiza al cerrar cada día')
-    expect(banner.get('.invite-btn').attributes('disabled')).toBeUndefined()
     banner.unmount()
   })
 

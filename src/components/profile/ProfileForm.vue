@@ -7,7 +7,7 @@
         <p>Agrega de 1 a 6 fotos. La principal es la que verán primero.</p>
       </div>
       <PhotoUploader v-if="!isEdit || showMockFields" v-model="form.photos" :error="errors.photos" />
-      <p v-else>Las fotos actuales se conservan al guardar tus cambios.</p>
+      <RouterLink v-else to="/perfil/fotos">Editar fotos</RouterLink>
     </section>
     <section class="form-section">
       <div class="section-head">
@@ -237,7 +237,7 @@
         <span>
           Acepto los
           <a href="#" @click.prevent="showLegal = 'terms'">términos de uso</a> y el
-          <a href="#" @click.prevent="showLegal = 'privacy'">aviso de privacidad</a> de RateM
+          <a href="#" @click.prevent="showLegal = 'privacy'">aviso de privacidad</a> de Rate&amp;Rated
         </span>
       </label>
       <span v-if="errors.acceptTerms" class="field-error" role="alert">{{ errors.acceptTerms }}</span>
@@ -463,7 +463,7 @@ const handleSubmit = () => {
 .section-head h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 22px;
   line-height: 1.2;
 }
@@ -493,7 +493,7 @@ const handleSubmit = () => {
 .label-like,
 .fieldset legend {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.02em;
 }
 .optional {
@@ -759,7 +759,7 @@ textarea::placeholder {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
 }
@@ -808,7 +808,7 @@ textarea::placeholder {
   cursor: pointer;
 }
 .checkbox-row a {
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   text-decoration: none;
 }
 </style>

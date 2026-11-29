@@ -1,7 +1,7 @@
 <template>
   <div class="confirm-page">
     <div class="confirm-card">
-      <img :src="logoUrl" alt="RateM Dating" class="logo-img" />
+      <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="logo-img" />
 
       <section v-if="state === 'checking'" class="state" role="status" aria-live="polite">
         <span class="spinner" aria-hidden="true"></span>
@@ -56,7 +56,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import logoUrl from '../assets/logo.png'
+import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import { useAuthStore } from '../stores/auth'
 
 type State = 'checking' | 'success' | 'expired' | 'error'
@@ -111,7 +111,7 @@ onMounted(confirmEmail)
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 40px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 @media (max-width: 380px) {
@@ -142,7 +142,7 @@ onMounted(confirmEmail)
 .form-header h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
@@ -198,7 +198,7 @@ onMounted(confirmEmail)
   color: #fff;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
 }

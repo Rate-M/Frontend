@@ -2,34 +2,26 @@
   <div class="auth-page">
     <section class="auth-brand">
       <div class="brand-content">
-        <img :src="logoUrl" alt="RateM Dating" class="logo-img" />
+        <RouterLink to="/" class="logo-img"><img :src="logoUrl" alt="Rate&amp;Rated Dating" /></RouterLink>
 
         <div class="brand-copy">
           <h2>Citas reales con <em>gente verificada.</em></h2>
           <ul class="benefits">
             <li>
               <span class="benefit-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" />
-                  <path d="M8.8 12.2l2.2 2.2 4.4-4.6" />
-                </svg>
+                <img :src="shieldIcon" alt="" />
               </span>
               Identidad verificada en cada perfil
             </li>
             <li>
               <span class="benefit-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3.5l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 3.5z" />
-                </svg>
+                <img :src="starIcon" alt="" />
               </span>
               Reseñas mutuas después de cada cita
             </li>
             <li>
               <span class="benefit-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z" />
-                  <circle cx="12" cy="10" r="2.4" />
-                </svg>
+                <img :src="pinIcon" alt="" />
               </span>
               Lugares seguros para la primera cita
             </li>
@@ -37,11 +29,11 @@
         </div>
       </div>
 
-      <span class="copyright">© RateM Dating</span>
+      <span class="copyright">© Rate&amp;Rated Dating</span>
     </section>
 
     <section class="auth-form-side">
-      <img :src="logoUrl" alt="RateM Dating" class="mobile-logo" />
+      <RouterLink to="/" class="mobile-logo"><img :src="logoUrl" alt="Rate&amp;Rated Dating" /></RouterLink>
 
       <div class="auth-form-card">
         <form @submit.prevent="handleLogin" class="auth-form" novalidate>
@@ -55,10 +47,7 @@
           <div class="field">
             <label for="login-email">Correo electrónico</label>
             <div class="input-wrap">
-              <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="14" rx="2.5" />
-                <path d="M3.5 6.5l8.5 6 8.5-6" />
-              </svg>
+              <img class="input-icon" :src="mailIcon" alt="" />
               <input
                 id="login-email"
                 v-model="form.email"
@@ -77,10 +66,7 @@
           <div class="field">
             <label for="login-password">Contraseña</label>
             <div class="input-wrap password-field">
-              <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
-                <path d="M8 10.5V7.5a4 4 0 018 0v3" />
-              </svg>
+              <img class="input-icon" :src="lockIcon" alt="" />
               <input
                 id="login-password"
                 v-model="form.password"
@@ -98,10 +84,7 @@
                 :aria-label="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                 @click="showPassword = !showPassword"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
-                  <circle cx="12" cy="12" r="2.8" />
-                </svg>
+                <img :src="eyeIcon" alt="" />
               </button>
             </div>
             <span v-if="errors.password" id="login-password-error" class="field-error">{{ errors.password }}</span>
@@ -117,13 +100,6 @@
           </div>
         </form>
 
-        <div class="trust-badge">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" />
-            <path d="M8.8 12.2l2.2 2.2 4.4-4.6" />
-          </svg>
-          <span>Todas las cuentas están verificadas</span>
-        </div>
       </div>
     </section>
   </div>
@@ -133,7 +109,13 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import logoUrl from '../assets/logo.png'
+import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
+import shieldIcon from '../assets/figma/91469.svg'
+import starIcon from '../assets/figma/cf9f6.svg'
+import pinIcon from '../assets/figma/d5a83.svg'
+import mailIcon from '../assets/figma/512d9.svg'
+import lockIcon from '../assets/figma/66db4.svg'
+import eyeIcon from '../assets/figma/5ce6d.svg'
 
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
@@ -224,17 +206,24 @@ const handleLogin = async () => {
   display: none;
 }
 
-.logo-img {
-  width: 300px;
-  height: auto;
-  display: block;
-}
-
+.logo-img,
 .mobile-logo {
   display: block;
-  width: 220px;
+  flex-shrink: 0;
+}
+
+.logo-img { width: min(100%, clamp(250px, 27vw, 390px)); align-self: center; }
+
+.mobile-logo {
+  width: min(100%, 280px);
+  margin: 0 auto 24px;
+}
+
+.logo-img img,
+.mobile-logo img {
+  display: block;
+  width: 100%;
   height: auto;
-  margin: 0 auto 4px;
 }
 
 .brand-content {
@@ -254,7 +243,7 @@ const handleLogin = async () => {
 .brand-copy h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 44px;
   line-height: 1.08;
 }
@@ -312,7 +301,7 @@ const handleLogin = async () => {
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 28px 22px 24px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .auth-form {
@@ -332,7 +321,7 @@ const handleLogin = async () => {
 .form-header h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 40px;
   line-height: 1.05;
 }
@@ -361,7 +350,7 @@ const handleLogin = async () => {
 
 .field label {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.02em;
 }
 
@@ -452,7 +441,7 @@ const handleLogin = async () => {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
   display: flex;
@@ -480,110 +469,38 @@ const handleLogin = async () => {
   color: var(--rm-text);
 }
 .btn-secondary:hover {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
 }
 
-.trust-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--rm-text-muted);
-}
-.trust-badge svg {
-  color: var(--rm-accent-dark);
-  flex-shrink: 0;
-}
-
-@media (max-width: 380px) {
-  .auth-form-card {
-    padding: 24px 18px 20px;
-  }
-}
+.btn-secondary { background: #b91f32; color: white; }
+.btn-secondary:hover { background: #9d192a; color: white; }
+.input-wrap input { border-color: #ece4e2; }
+.input-wrap input:autofill { box-shadow: 0 0 0 100px white inset; }
 
 @media (min-width: 900px) {
   .auth-page {
-    height: 100vh;
-    grid-template-columns: 1fr 1fr;
+    min-height: 100dvh;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+    column-gap: clamp(28px, 6.25vw, 80px);
+    padding: 40px clamp(36px, 9.375vw, 120px) 40px clamp(28px, 5vw, 64px);
   }
-
-  .auth-brand,
-  .auth-form-side {
-    height: 100vh;
-    overflow-y: auto;
-  }
-
-  .auth-brand {
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    padding: 36px 64px;
-  }
-
-  .logo-img {
-    width: 340px;
-  }
-
-  .brand-copy {
-    gap: 18px;
-  }
-
-  .brand-copy h2 {
-    font-size: clamp(30px, 4vh, 44px);
-  }
-
-  .mobile-logo {
-    display: none;
-  }
-
-  .auth-form-side {
-    padding: 24px 48px;
-    justify-content: safe center;
-  }
-
-  .auth-form-card {
-    box-shadow: none;
-    padding: 0;
-    border-radius: 0;
-    gap: 16px;
-  }
-
-  .form-header {
-    text-align: left;
-    gap: 6px;
-    margin-bottom: 0;
-  }
-
-  .form-header h1 {
-    font-size: clamp(28px, 4.2vh, 40px);
-  }
-
-  .auth-form {
-    gap: 12px;
-  }
-
-  .field {
-    gap: 6px;
-  }
-
-  .input-wrap input {
-    height: 46px;
-  }
-
-  .toggle-visibility {
-    width: 38px;
-    height: 38px;
-  }
-
-  .actions {
-    gap: 8px;
-    margin-top: 2px;
-  }
-
-  .btn-primary,
-  .btn-secondary {
-    height: 46px;
-  }
+  .auth-brand { display: grid; grid-template-rows: 1fr auto; gap: 24px; }
+  .brand-content { place-self: center; width: min(100%, 520px); margin: 0; gap: 12px; }
+  .brand-copy { width: 100%; max-width: 520px; }
+  .brand-copy h2 { font-size: clamp(38px, 4.0625vw, 52px); line-height: 1.15; text-align: center; }
+  .benefits { align-self: center; gap: 16px; }
+  .benefits li { gap: 14px; font-size: 14px; }
+  .benefit-icon { width: 40px; height: 40px; }
+  .mobile-logo { display: none; }
+  .auth-form-side { padding: 0; }
+  .auth-form-card { box-shadow: none; padding: 0; }
+  .form-header { text-align: left; gap: 6px; margin-bottom: 6px; }
+  .form-header h1 { font-size: clamp(32px, 3.125vw, 40px); line-height: 1.15; font-weight: var(--rm-weight-strong); }
+  .form-header p, .field label, .forgot-link { font-size: 12px; }
+  .auth-form { gap: 14px; }
+  .field { gap: 8px; }
+  .input-wrap input { height: 51px; padding-left: 44px; font-size: 14px; }
+  .actions { gap: 14px; margin-top: 0; }
+  .btn-primary, .btn-secondary { height: 47px; font-size: 14px; letter-spacing: 0; }
 }
 </style>

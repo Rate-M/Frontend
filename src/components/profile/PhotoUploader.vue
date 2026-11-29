@@ -1,11 +1,16 @@
 <template>
-  <div class="photo-uploader">
+  <div class="photo-uploader" :class="{ managing }">
     <div class="photo-grid">
       <div v-for="(photo, i) in props.modelValue" :key="photo.id" class="photo-slot filled">
         <img :src="photo.url" :alt="`Foto ${i + 1} de tu perfil`" />
         <span v-if="photo.isPrimary" class="badge-primary">Principal</span>
 
-        <div class="slot-actions">
+        <div v-if="managing" class="manage-actions">
+          <button type="button" @click="openReplacement(photo.id)">Reemplazar</button>
+          <button v-if="!photo.isPrimary" type="button" @click="makePrimary(photo.id)">Hacer principal</button>
+          <button type="button" @click="removePhoto(photo.id)">Quitar</button>
+        </div>
+        <div v-else class="slot-actions">
           <button
             v-if="!photo.isPrimary"
             type="button"
@@ -29,7 +34,7 @@
         v-if="props.modelValue.length < LIMITS.maxPhotos"
         type="button"
         class="photo-slot add"
-        @click="openPicker"
+        @click="openPicker()"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
           <path d="M12 5v14M5 12h14" />
@@ -37,14 +42,14 @@
         <span>Agregar</span>
       </button>
 
-      <div v-for="n in emptySlots" :key="`empty-${n}`" class="photo-slot empty" aria-hidden="true"></div>
+      <div v-for="n in managing ? 0 : emptySlots" :key="`empty-${n}`" class="photo-slot empty" aria-hidden="true"></div>
     </div>
 
     <input
       ref="fileInput"
       type="file"
       accept="image/jpeg,image/png"
-      multiple
+      :multiple="!replacementId"
       class="file-input"
       @change="onFiles"
     />
@@ -59,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import { randomUuid } from "../../utils/randomUuid"
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { LIMITS, PHOTO_TYPES } from '../../types/profile'
 import type { ProfilePhoto } from '../../types/profile'
@@ -66,6 +72,7 @@ import type { ProfilePhoto } from '../../types/profile'
 const props = defineProps<{
   modelValue: ProfilePhoto[]
   error?: string
+  managing?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -82,7 +89,19 @@ const emptySlots = computed(() => {
   return Math.max(0, LIMITS.maxPhotos - props.modelValue.length - addButton)
 })
 
-const openPicker = () => fileInput.value?.click()
+const replacementId = ref<string | null>(null)
+function openPicker() {
+  replacementId.value = null
+  if (!fileInput.value) return
+  fileInput.value.multiple = true
+  fileInput.value.click()
+}
+function openReplacement(id: string) {
+  replacementId.value = id
+  if (!fileInput.value) return
+  fileInput.value.multiple = false
+  fileInput.value.click()
+}
 
 const onFiles = (event: Event) => {
   const input = event.target as HTMLInputElement
@@ -90,7 +109,8 @@ const onFiles = (event: Event) => {
   localError.value = ''
 
   const next = props.modelValue.map((p) => ({ ...p }))
-  const room = LIMITS.maxPhotos - next.length
+  const replacementIndex = next.findIndex((photo) => photo.id === replacementId.value)
+  const room = replacementIndex >= 0 ? 1 : LIMITS.maxPhotos - next.length
 
   for (const file of files.slice(0, room)) {
     if (!ALLOWED.includes(file.type)) {
@@ -101,12 +121,19 @@ const onFiles = (event: Event) => {
       localError.value = `Cada foto debe pesar máximo ${LIMITS.maxPhotoMB} MB`
       continue
     }
-    next.push({
-      id: crypto.randomUUID(),
+    const photo = {
+      id: randomUuid(),
       url: URL.createObjectURL(file),
       isPrimary: false,
       file
-    })
+    }
+    if (replacementIndex >= 0) {
+      const previous = next[replacementIndex]!
+      if (previous.file) URL.revokeObjectURL(previous.url)
+      next[replacementIndex] = { ...photo, isPrimary: previous.isPrimary }
+    } else {
+      next.push(photo)
+    }
   }
 
   if (files.length > room) {
@@ -116,7 +143,8 @@ const onFiles = (event: Event) => {
   if (next[0] && !next.some((p) => p.isPrimary)) next[0].isPrimary = true
 
   emit('update:modelValue', next)
-  input.value = '' // permite volver a elegir el mismo archivo
+  input.value = ''
+  replacementId.value = null
 }
 
 const makePrimary = (id: string) => {
@@ -201,7 +229,7 @@ onBeforeUnmount(() => {
   background: var(--rm-text);
   color: #fff;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.04em;
 }
 
@@ -242,5 +270,24 @@ onBeforeUnmount(() => {
 .field-error {
   font-size: 12px;
   color: var(--rm-accent);
+}
+.managing .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.managing .filled { aspect-ratio: auto; border: 1px solid var(--rm-border); }
+.managing .filled img { height: auto; aspect-ratio: 4 / 5; }
+.managing .badge-primary { top: 10px; bottom: auto; }
+.manage-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; }
+.manage-actions button {
+  min-height: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--rm-text);
+  font: var(--rm-weight-strong) 12px var(--font-body);
+  cursor: pointer;
+}
+.manage-actions button:hover { color: var(--rm-accent-dark); text-decoration: underline; }
+.manage-actions button:last-child { color: var(--rm-accent-dark); }
+.managing .add { align-self: start; }
+@media (max-width: 560px) {
+  .managing .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 </style>

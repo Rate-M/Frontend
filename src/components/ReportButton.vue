@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="report-button" @click="open">{{ label }}</button>
+  <button v-if="!hideTrigger" type="button" class="report-button" @click="open">{{ label }}</button>
   <Teleport to="body">
     <dialog ref="dialog" aria-label="Enviar reporte">
       <form @submit.prevent="submit">
@@ -20,7 +20,7 @@
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 
-const props = defineProps<{ type: 'message' | 'profile' | 'photo' | 'review'; targetId: string; label: string; photo?: string }>()
+const props = defineProps<{ type: 'message' | 'profile' | 'photo' | 'review'; targetId: string; label: string; photo?: string; hideTrigger?: boolean }>()
 const auth = useAuthStore()
 const apiUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api').replace(/\/$/, '')
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -38,6 +38,8 @@ function open() {
   sent.value = false
   dialog.value?.showModal()
 }
+
+defineExpose({ open })
 
 async function submit() {
   if (!reason.value || sending.value || sent.value) return

@@ -2,13 +2,7 @@
   <div class="review-page">
     <div v-if="invitation && place && conv" class="review-shell">
       <header class="head">
-        <button type="button" class="back-btn" aria-label="Volver" @click="router.back()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
         <h1>Calificar</h1>
-        <span class="head-spacer" />
       </header>
 
       <section class="person">
@@ -61,7 +55,6 @@
           </p>
         </section>
 
-        <router-link to="/citas" class="btn-secondary">Volver a mis citas</router-link>
       </template>
 
     
@@ -109,7 +102,6 @@
           </div>
         </div>
 
-        <router-link to="/citas" class="btn-secondary">Volver a mis citas</router-link>
       </template>
 
       <!-- Formulario para calificar -->
@@ -198,7 +190,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import StarRating from '../components/dates/StarRating.vue'
 import { useChatStore } from '../stores/chat'
 import { useDatesStore } from '../stores/dates'
@@ -208,7 +200,6 @@ import { reviewState } from '../utils/reviews'
 import { findProhibited, maskProhibited, maskWord } from '../utils/moderation'
 
 const route = useRoute()
-const router = useRouter()
 const chat = useChatStore()
 const dates = useDatesStore()
 
@@ -279,7 +270,7 @@ const submit = () => {
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 28px 24px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .head {
@@ -290,30 +281,12 @@ const submit = () => {
 .head h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
-.back-btn,
-.head-spacer {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-}
-.back-btn {
-  border-radius: 999px;
-  border: 1px solid var(--rm-border);
-  background: var(--rm-bg);
-  color: var(--rm-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-.back-btn:hover {
-  border-color: var(--rm-text);
-}
+
+
 
 .person {
   display: flex;
@@ -332,7 +305,7 @@ const submit = () => {
 .person h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 30px;
   line-height: 1.1;
 }
@@ -412,12 +385,12 @@ const submit = () => {
   padding: 0;
   margin-bottom: 4px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.02em;
 }
 .rating-label {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-accent-dark);
 }
 
@@ -541,7 +514,7 @@ textarea.invalid {
 .card h3 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   font-size: 22px;
   line-height: 1.1;
 }
@@ -552,7 +525,7 @@ textarea.invalid {
   background: var(--rm-btn-secondary);
   color: var(--rm-accent-dark);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .sealed-text {
   font-size: 14px;
@@ -570,7 +543,7 @@ textarea.invalid {
   background: var(--rm-btn-secondary);
   color: var(--rm-accent-dark);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .comment {
   font-size: 14px;
@@ -606,7 +579,7 @@ textarea.invalid {
 }
 .demo-title {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--rm-text-muted);
@@ -623,7 +596,7 @@ textarea.invalid {
   background: var(--rm-bg);
   font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-text);
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
@@ -640,7 +613,7 @@ textarea.invalid {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.05em;
   cursor: pointer;
   display: flex;
@@ -666,7 +639,7 @@ textarea.invalid {
   color: var(--rm-text);
 }
 .btn-secondary:hover {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
   color: var(--rm-text);
 }
 
@@ -682,7 +655,7 @@ textarea.invalid {
 .not-found h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 32px;
   line-height: 1.1;
 }

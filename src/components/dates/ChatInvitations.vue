@@ -4,7 +4,8 @@
     <article v-for="invitation in invitations" :key="invitation.id" class="invitation">
       <strong>{{ labels[invitation.status] }}</strong>
       <time :datetime="invitation.startsAt">{{ formatDateTime(Date.parse(invitation.startsAt)) }}</time>
-      <a :href="mapLink(invitation.placeId)" target="_blank" rel="noopener">Ver lugar en el mapa</a>
+      <p v-if="invitation.manualPlace">{{ invitation.manualPlace }}</p>
+      <a v-else-if="invitation.placeId" :href="mapLink(invitation.placeId)" target="_blank" rel="noopener">Ver lugar en el mapa</a>
       <p v-if="invitation.note">{{ invitation.note }}</p>
       <template v-if="invitation.awaitingYourResponse">
         <div class="actions">

@@ -1,7 +1,7 @@
 <template>
   <div class="email-page">
     <div class="email-card">
-      <img :src="logoUrl" alt="RateM Dating" class="logo-img" />
+      <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="logo-img" />
 
       <div class="form-header">
         <h1>Revisa tu correo</h1>
@@ -15,7 +15,7 @@
         <header class="mail-head">
           <div class="mail-row">
             <span class="mail-label">De</span>
-            <span>RateM Dating &lt;no-reply@ratem.com&gt;</span>
+            <span>Rate&amp;Rated Dating &lt;no-reply@ratem.com&gt;</span>
           </div>
           <div class="mail-row">
             <span class="mail-label">Para</span>
@@ -23,7 +23,7 @@
           </div>
           <div class="mail-row">
             <span class="mail-label">Asunto</span>
-            <strong>Confirma tu correo en RateM</strong>
+            <strong>Confirma tu correo en Rate&amp;Rated</strong>
           </div>
         </header>
 
@@ -40,7 +40,7 @@
             Si el botón no funciona, copia este enlace en tu navegador:
             <span class="mail-link">ratem.com/confirmar-correo/{{ token.slice(0, 8) }}...</span>
           </p>
-          <p class="mail-small">Si no creaste una cuenta en RateM, ignora este mensaje.</p>
+          <p class="mail-small">Si no creaste una cuenta en Rate&amp;Rated, ignora este mensaje.</p>
         </div>
       </article>
 
@@ -61,9 +61,10 @@
 </template>
 
 <script setup lang="ts">
+import { randomUuid } from "../utils/randomUuid"
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import logoUrl from '../assets/logo.png'
+import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import { useAuthStore } from '../stores/auth'
 
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
@@ -78,7 +79,7 @@ const firstName = computed(() => {
   return name.trim().split(' ')[0] || 'bienvenida'
 })
 
-const token = ref(useMocks ? crypto.randomUUID() : '')
+const token = ref(useMocks ? randomUuid() : '')
 const confirmLink = computed(() => `/confirmar-correo/${token.value}`)
 
 const cooldown = ref(0)
@@ -100,7 +101,7 @@ const startCooldown = () => {
 }
 
 const resend = () => {
-  token.value = crypto.randomUUID()
+  token.value = randomUuid()
   resent.value = true
   startCooldown()
 }
@@ -140,7 +141,7 @@ onBeforeUnmount(stopTimer)
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 40px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 @media (max-width: 380px) {
@@ -164,7 +165,7 @@ onBeforeUnmount(stopTimer)
 .form-header h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
@@ -227,7 +228,7 @@ onBeforeUnmount(stopTimer)
   background: var(--rm-text);
   color: #fff;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.04em;
   text-decoration: none;
 }
@@ -267,7 +268,7 @@ onBeforeUnmount(stopTimer)
   color: var(--rm-text);
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
 }
@@ -285,7 +286,7 @@ onBeforeUnmount(stopTimer)
   padding: 4px 0;
   font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-accent-dark);
   text-decoration: none;
   cursor: pointer;

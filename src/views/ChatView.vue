@@ -7,13 +7,10 @@
     </div>
     <div v-else-if="conv" class="chat-shell">
       <header class="chat-head">
-        <button type="button" class="icon-btn" aria-label="Volver" @click="router.back()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
 
-        <div class="who">
+        <component :is="conv.otherUserId ? RouterLink : 'div'" class="who"
+          :to="conv.otherUserId ? { name: 'PublicProfile', params: { id: conv.otherUserId } } : undefined"
+          :aria-label="conv.otherUserId ? 'Ver perfil de ' + conv.name : undefined">
           <div class="avatar-wrap">
             <img :src="conv.photo" :alt="conv.name" class="avatar" />
             <span v-if="conv.online" class="online-dot" aria-hidden="true" />
@@ -22,8 +19,9 @@
             <h1>{{ conv.name }}</h1>
             <span v-if="store.useMocks" class="status" :class="{ live: conv.online }">{{ statusText }}</span>
           </div>
-        </div>
+        </component>
 
+        <div ref="streakToolbar" class="streak-toolbar"></div>
         <div class="menu-wrap">
           <button
             type="button"
@@ -52,11 +50,21 @@
                 Deshacer match
               </button>
             </li>
+            <li v-if="!store.useMocks && conv.otherUserId" role="none">
+              <button type="button" role="menuitem" class="menu-item danger" @click="reportProfile">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0" />
+                </svg>
+                Reportar perfil
+              </button>
+            </li>
           </ul>
+          <ReportButton v-if="!store.useMocks && conv.otherUserId" ref="profileReportControl"
+            hide-trigger type="profile" :target-id="conv.otherUserId" label="Reportar perfil" />
         </div>
       </header>
 
-      <StreakBanner :conversation-id="conv.id" />
+      <StreakBanner :conversation-id="conv.id" :toolbar-target="streakToolbar" />
       <DateInvitations v-if="store.useMocks" :conversation-id="conv.id" />
       <ChatInvitations v-else :match-id="conv.id" />
       <div ref="listEl" class="messages" aria-live="polite">
@@ -67,10 +75,21 @@
         </div>
 
         <div v-for="m in conv.messages" :key="m.id" class="row" :class="m.from">
-          <div class="bubble">
+          <div class="bubble message-bubble" tabindex="0" aria-haspopup="dialog"
+            @contextmenu.prevent="openMessageActions(m)"
+            @keydown.shift.f10.prevent="openMessageActions(m)"
+            @keydown.enter.self.prevent="openMessageActions(m)"
+            @pointerdown="startMessageGesture($event, m)"
+            @pointermove="moveMessageGesture" @pointerup="endMessageGesture($event)"
+            @pointercancel="clearGesture" @pointerleave="clearGesture"
+            :style="gestureMessageId === m.id ? { transform: 'translateX(' + dragOffset + 'px)' } : undefined">
+            <blockquote v-if="m.reply" class="quoted-message">
+              <strong>{{ m.reply.from === 'me' ? 'Tú' : conv.name }}</strong>
+              <span>{{ m.reply.text }}</span>
+            </blockquote>
             <p>{{ m.text }}</p>
-            <ReportButton v-if="!store.useMocks && m.from === 'them'" type="message" :target-id="m.id" label="Reportar mensaje" />
             <span class="meta">
+              <span v-if="favorites.includes(m.id)" role="img" aria-label="Favorito">★</span>
               {{ formatHour(m.sentAt) }}
               <svg v-if="m.from === 'me'" class="tick" role="img" :aria-label="isRead(m) ? 'Leído' : 'Enviado'" :class="{ read: isRead(m) }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 12.5l4 4L16 8" />
@@ -89,8 +108,13 @@
 
       <p v-if="sendError" role="alert">{{ sendError }}</p>
       <p v-if="!store.useMocks && !connected && !sendError" role="status">Conectando al chat…</p>
+      <div v-if="replying" class="reply-preview">
+        <div><strong>Respondiendo a {{ replying.from === 'me' ? 'ti' : conv.name }}</strong><p>{{ replying.text }}</p></div>
+        <button type="button" aria-label="Cancelar respuesta" @click="replying = null">×</button>
+      </div>
       <form class="composer" @submit.prevent="send">
         <input
+          ref="composerInput"
           v-model="text"
           type="text"
           maxlength="500"
@@ -105,6 +129,21 @@
         </button>
       </form>
 
+      <dialog ref="messageActionsDialog" class="message-options" aria-label="Opciones del mensaje"
+        @click.self="messageActionsDialog?.close()">
+        <div v-if="actionMessage" class="message-options-panel">
+          <button type="button" autofocus @click="beginReply(actionMessage)">Responder</button>
+          <button type="button" @click="toggleFavorite(actionMessage)">
+            {{ favorites.includes(actionMessage.id) ? 'Quitar de favoritos' : 'Marcar como favorito' }}
+          </button>
+          <button v-if="!store.useMocks && actionMessage.from === 'them'" class="report-action"
+            type="button" @click="reportMessage(actionMessage)">Reportar mensaje</button>
+          <button type="button" @click="messageActionsDialog?.close()">Cerrar</button>
+        </div>
+      </dialog>
+      <ReportButton v-if="!store.useMocks" ref="reportControl" hide-trigger type="message"
+        :target-id="reportTarget" label="Reportar mensaje" />
+
       <UnmatchModal v-if="confirming" :name="conv.name" :loading="unmatching" :error="unmatchError" @cancel="confirming = false" @confirm="doUnmatch" />
     </div>
 
@@ -116,8 +155,9 @@
 </template>
 
 <script setup lang="ts">
+import { randomUuid } from "../utils/randomUuid"
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ReportButton from '../components/ReportButton.vue'
 import UnmatchModal from '../components/chat/UnmatchModal.vue'
 import StreakBanner from '../components/chat/StreakBanner.vue'
@@ -137,7 +177,7 @@ const auth = useAuthStore()
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
 type SendResult = { ok: true; message: ApiMessage } | { ok: false; error: { message: string } }
 let socket: Socket | undefined
-let pending: { matchId: string; text: string; clientMessageId: string } | undefined
+let pending: { matchId: string; text: string; clientMessageId: string; replyTo?: string } | undefined
 const connected = ref(false)
 const sending = ref(false)
 const sendError = ref('')
@@ -155,8 +195,105 @@ const isRead = (message: ChatMessage) => {
 const typing = computed(() => !!conv.value && store.typingId === conv.value.id)
 
 const text = ref('')
+const composerInput = ref<HTMLInputElement | null>(null)
+const replying = ref<ChatMessage | null>(null)
+const actionMessage = ref<ChatMessage | null>(null)
+const messageActionsDialog = ref<HTMLDialogElement | null>(null)
+const reportControl = ref<InstanceType<typeof ReportButton> | null>(null)
+const reportTarget = ref('')
+const favorites = ref<string[]>([])
+const favoritesKey = computed(() => `ratem.messageFavorites:${auth.user?.id ?? 'demo'}:${route.params.id}`)
+
+
+
+let gesture: { pointerId: number; x: number; y: number; message: ChatMessage } | undefined
+let pressTimer: ReturnType<typeof setTimeout> | undefined
+const gestureMessageId = ref('')
+const dragOffset = ref(0)
+
+function clearGesture() {
+  clearTimeout(pressTimer)
+  gesture = undefined
+  gestureMessageId.value = ''
+  dragOffset.value = 0
+}
+
+async function openMessageActions(message: ChatMessage) {
+  clearGesture()
+  actionMessage.value = message
+  await nextTick()
+  if (actionMessage.value?.id !== message.id) return
+  if (!messageActionsDialog.value?.open) messageActionsDialog.value?.showModal()
+}
+
+function startMessageGesture(event: PointerEvent, message: ChatMessage) {
+  if (event.pointerType !== 'touch' || !event.isPrimary) return
+  clearGesture()
+  gesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, message }
+  gestureMessageId.value = message.id
+  pressTimer = setTimeout(() => openMessageActions(message), 500)
+}
+
+function moveMessageGesture(event: PointerEvent) {
+  if (gesture?.pointerId !== event.pointerId) return
+  const x = event.clientX - gesture.x
+  const y = Math.abs(event.clientY - gesture.y)
+  if (Math.abs(x) > 9 || y > 9) clearTimeout(pressTimer)
+  if (y > 16 && y > Math.abs(x)) return clearGesture()
+  dragOffset.value = Math.max(0, Math.min(x, 68))
+}
+
+function endMessageGesture(event: PointerEvent) {
+  if (gesture?.pointerId !== event.pointerId) return
+  const message = gesture.message
+  const shouldReply = dragOffset.value >= 50
+  clearGesture()
+  if (shouldReply) beginReply(message)
+}
+
+function beginReply(message: ChatMessage) {
+  replying.value = message
+  messageActionsDialog.value?.close()
+  composerInput.value?.focus()
+}
+
+function toggleFavorite(message: ChatMessage) {
+  favorites.value = favorites.value.includes(message.id)
+    ? favorites.value.filter((id) => id !== message.id)
+    : [...favorites.value, message.id]
+  localStorage.setItem(favoritesKey.value, JSON.stringify(favorites.value))
+  messageActionsDialog.value?.close()
+}
+
+async function reportMessage(message: ChatMessage) {
+  reportTarget.value = message.id
+  messageActionsDialog.value?.close()
+  await nextTick()
+  reportControl.value?.open()
+}
+
+watch(favoritesKey, (key) => {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
+    favorites.value = Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []
+  } catch {
+    favorites.value = []
+  }
+  clearGesture()
+  replying.value = null
+  actionMessage.value = null
+  messageActionsDialog.value?.close()
+}, { immediate: true })
+
 const listEl = ref<HTMLElement | null>(null)
 const menuOpen = ref(false)
+const streakToolbar = ref<HTMLElement | null>(null)
+const profileReportControl = ref<InstanceType<typeof ReportButton> | null>(null)
+
+function reportProfile() {
+  menuOpen.value = false
+  profileReportControl.value?.open()
+}
 const confirming = ref(false)
 const unmatching = ref(false)
 const unmatchError = ref('')
@@ -220,15 +357,17 @@ const send = async () => {
   const id = conv.value?.id
   const clean = text.value.trim()
   if (!id || !clean || sending.value) return
+  const quoted = replying.value
   if (store.useMocks) {
-    store.sendMessage(id, clean)
+    store.sendMessage(id, clean, quoted ? { messageId: quoted.id, from: quoted.from, text: quoted.text } : undefined)
+    replying.value = null
     text.value = ''
     return
   }
   const connection = socket
   if (!connection?.connected) return
-  if (pending?.matchId !== id || pending.text !== clean) {
-    pending = { matchId: id, text: clean, clientMessageId: crypto.randomUUID() }
+  if (pending?.matchId !== id || pending.text !== clean || pending.replyTo !== quoted?.id) {
+    pending = { matchId: id, text: clean, clientMessageId: randomUuid(), ...(quoted ? { replyTo: quoted.id } : {}) }
   }
   sendError.value = ''
   sending.value = true
@@ -242,6 +381,7 @@ const send = async () => {
     mergeMessages(id, [messageFromApi(result.message, auth.user.id)])
     pending = undefined
     if (text.value.trim() === clean) text.value = ''
+    if (replying.value === quoted) replying.value = null
   } catch {
     if (socket === connection) sendError.value = 'No recibimos confirmación. Puedes reintentar el envío.'
   } finally {
@@ -342,6 +482,7 @@ onMounted(() => {
   }
 })
 onUnmounted(() => {
+  clearGesture()
   document.removeEventListener('visibilitychange', markVisibleRead)
   window.removeEventListener('focus', markVisibleRead)
 })
@@ -391,6 +532,8 @@ onUnmounted(() => {
 }
 
 .who {
+  color: var(--rm-text);
+  text-decoration: none;
   flex: 1;
   display: flex;
   align-items: center;
@@ -418,6 +561,8 @@ onUnmounted(() => {
   background: var(--rm-success);
   border: 2px solid var(--rm-bg);
 }
+a.who:hover h1 { color: var(--rm-accent-dark); }
+
 .who-text {
   display: flex;
   flex-direction: column;
@@ -426,7 +571,7 @@ onUnmounted(() => {
 .who-text h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 26px;
   line-height: 1.05;
   white-space: nowrap;
@@ -441,6 +586,8 @@ onUnmounted(() => {
   color: var(--rm-success);
 }
 
+.streak-toolbar:empty { display: none; }
+.streak-toolbar { flex-shrink: 0; }
 .menu-wrap {
   position: relative;
   flex-shrink: 0;
@@ -474,7 +621,7 @@ onUnmounted(() => {
   background: transparent;
   font-family: var(--font-body);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   cursor: pointer;
   text-align: left;
 }
@@ -513,7 +660,7 @@ onUnmounted(() => {
 .icebreaker h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 30px;
   line-height: 1.1;
 }
@@ -654,7 +801,7 @@ onUnmounted(() => {
 .not-found h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 32px;
   line-height: 1.1;
 }
@@ -666,12 +813,31 @@ onUnmounted(() => {
   color: #fff;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
   transition: background 0.2s;
 }
 .btn-primary:hover {
   background: #000;
+}
+.message-bubble { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
+.quoted-message { display: grid; gap: 3px; margin-bottom: 6px; padding: 6px 8px; border-inline-start: 3px solid currentColor; border-radius: 6px; background: #14121412; }
+.quoted-message span, .reply-preview p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.reply-preview { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 16px; background: var(--rm-btn-secondary); }
+.reply-preview > div { min-width: 0; }
+.reply-preview button { min-width: 44px; min-height: 44px; border: 0; background: transparent; font-size: 22px; cursor: pointer; }
+.message-options { margin: auto; width: min(320px, calc(100% - 32px)); padding: 0; border: 1px solid var(--rm-border); border-radius: 16px; }
+.message-options::backdrop { background: #14121460; }
+.message-options-panel { display: grid; padding: 8px; }
+.message-options-panel button { min-height: 44px; text-align: left; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--rm-bg); color: var(--rm-text); cursor: pointer; }
+.message-options-panel button:hover { background: var(--rm-btn-secondary); }
+.message-options-panel .report-action { color: var(--rm-accent-dark); }
+@media (max-width: 600px) {
+  .message-options { margin: auto auto 0; width: 100%; max-width: none; border-radius: 16px 16px 0 0; }
+  .message-options-panel { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 900px) {
+  .chat-page { height: 100%; }
 }
 </style>

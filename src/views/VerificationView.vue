@@ -1,7 +1,7 @@
 <template>
   <div class="verify-page">
     <div class="verify-card">
-      <img :src="logoUrl" alt="RateM Dating" class="logo-img" />
+      <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="logo-img" />
 
       <div v-if="showProgress" class="progress">
         <span class="progress-text">Paso {{ stepIndex + 1 }} de {{ flow.length }}</span>
@@ -20,7 +20,7 @@
       <section v-if="step === 'consent'" class="step">
         <div class="form-header">
           <h1>Verifica tu identidad</h1>
-          <p>Todas las cuentas de RateM son de personas reales y mayores de 18 años.</p>
+          <p>Todas las cuentas de Rate&amp;Rated son de personas reales y mayores de 18 años.</p>
         </div>
 
         <ul class="how-list">
@@ -83,7 +83,7 @@
             @change="consentError = ''"
           />
           <span>
-            Autorizo que RateM use mi selfie y mi documento para verificar mi identidad y mi
+            Autorizo que Rate&amp;Rated use mi selfie y mi documento para verificar mi identidad y mi
             mayoría de edad. Puedo revocar esta autorización cuando quiera. Lee el
             <a href="#" @click.prevent="showLegal = 'privacy'">aviso de privacidad</a>.
           </span>
@@ -254,7 +254,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import logoUrl from '../assets/logo.png'
+import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import LegalModal from '../components/LegalModal.vue'
 import CameraCapture from '../components/verification/CameraCapture.vue'
 import { DOCUMENT_OPTIONS } from '../types/verification'
@@ -522,7 +522,7 @@ onBeforeUnmount(discardAll)
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 40px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 @media (max-width: 380px) {
@@ -579,7 +579,7 @@ onBeforeUnmount(discardAll)
 .form-header h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
@@ -670,7 +670,7 @@ onBeforeUnmount(discardAll)
   cursor: pointer;
 }
 .checkbox-row a {
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   text-decoration: none;
 }
 
@@ -796,7 +796,7 @@ onBeforeUnmount(discardAll)
   padding: 4px 0;
   font-family: var(--font-body);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-accent-dark);
   cursor: pointer;
 }
@@ -883,7 +883,7 @@ onBeforeUnmount(discardAll)
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
 }

@@ -2,13 +2,7 @@
   <div class="chats-page">
     <div class="chats-shell">
       <header class="head">
-        <router-link to="/descubrir" class="back-btn" aria-label="Volver a descubrir">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </router-link>
         <h1>Mensajes</h1>
-        <span class="head-spacer" />
       </header>
 
       <div class="search">
@@ -19,7 +13,11 @@
         <input v-model="query" type="search" placeholder="Buscar conversación" aria-label="Buscar conversación" />
       </div>
 
-            <DatesLink />
+      <div class="dates-shortcut">
+        <span>Invitaciones y citas</span>
+        <DatesLink />
+      </div>
+
       <section v-if="store.newMatches.length && !query.trim()" class="block">
         <h2 class="section-title">Nuevos matches</h2>
         <ul class="matches-row">
@@ -95,47 +93,27 @@ const filtered = computed(() => {
 
 .chats-shell {
   width: 100%;
-  max-width: 560px;
+  max-width: var(--rm-content-width);
   display: flex;
   flex-direction: column;
   gap: 22px;
   background: var(--rm-bg);
-  border-radius: 28px;
+  border-radius: var(--rm-panel-radius);
   padding: 28px 24px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
+.head { display: flex; align-items: center; }
 .head h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
-  font-size: 34px;
+  font-weight: var(--rm-weight-medium);
+  font-size: clamp(24px, 7vw, 34px);
   line-height: 1.1;
 }
-.back-btn,
-.head-spacer {
-  width: 44px;
-  height: 44px;
-}
-.back-btn {
-  border-radius: 999px;
-  border: 1px solid var(--rm-border);
-  color: var(--rm-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  transition: border-color 0.2s;
-}
-.back-btn:hover {
-  border-color: var(--rm-text);
-  color: var(--rm-text);
-}
+
+
+
 
 .search {
   position: relative;
@@ -179,7 +157,7 @@ const filtered = computed(() => {
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--rm-text-muted);
@@ -228,7 +206,7 @@ const filtered = computed(() => {
 }
 .match-name {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 
 .list {
@@ -259,7 +237,7 @@ const filtered = computed(() => {
 .empty h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 28px;
 }
 .empty p {
@@ -274,7 +252,7 @@ const filtered = computed(() => {
   background: var(--rm-text);
   color: #fff;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   display: flex;
   align-items: center;
@@ -303,8 +281,30 @@ const filtered = computed(() => {
 }
 
 @media (max-width: 380px) {
+  .head { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .head h1 { font-size: 28px; }
   .chats-shell {
     padding: 24px 16px 28px;
   }
+}
+@media (min-width: 901px) {
+  .chats-page { padding: 32px clamp(16px, 4vw, 48px) 56px; }
+  .chats-shell { box-shadow: none; padding: 0; }
+}
+.dates-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-radius: var(--rm-panel-radius);
+  background: var(--rm-surface-muted);
+  font-size: 13px;
+  color: var(--rm-text-secondary);
+}
+@media (max-width: 560px) {
+  .chats-page { padding: 16px; }
+  .chats-shell { padding: 0; box-shadow: none; gap: 16px; }
 }
 </style>

@@ -3,7 +3,8 @@ const apiUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api').rep
 export interface ChatInvitation {
   id: string
   direction: 'sent' | 'received'
-  placeId: string
+  placeId?: string
+  manualPlace?: string
   startsAt: string
   note: string
   status: 'pending' | 'accepted' | 'declined'
@@ -44,7 +45,7 @@ export function respondToInvitation(matchId: string, token: string, signal: Abor
 }
 
 export async function createInvitation(
-  matchId: string, token: string, payload: { placeId: string; startsAt: string; note: string },
+  matchId: string, token: string, payload: ({ placeId: string } | { manualPlace: string }) & { startsAt: string; note: string },
 ) {
   const response = await fetch(apiUrl + '/matches/' + encodeURIComponent(matchId) + '/invitations', {
     method: 'POST',

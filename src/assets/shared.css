@@ -6,8 +6,7 @@
   --color-accent: #b23a48;
   --color-accent-soft: #fbe4e6;
 
-  --font-display: 'Georgia', 'Times New Roman', serif;
-  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: var(--font-heading);
 }
 
 .icon-button {

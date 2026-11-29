@@ -2,13 +2,7 @@
   <div class="dates-page">
     <div class="dates-shell">
       <header class="head">
-        <router-link to="/chats" class="back-btn" aria-label="Volver a mensajes">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </router-link>
         <h1>Mis citas</h1>
-        <span class="head-spacer" />
       </header>
 
       <ul class="tabs" role="tablist" aria-label="Estado de las citas">
@@ -37,6 +31,7 @@
           <router-link :to="{ name: 'Chat', params: { id: match.id } }">
             {{ match.name }} · {{ formatDateTime(Date.parse(invitation.startsAt)) }}
           </router-link>
+          <p v-if="invitation.manualPlace">{{ invitation.manualPlace }}</p>
           <p v-if="invitation.note">{{ invitation.note }}</p>
         </li>
       </ul>
@@ -173,14 +168,14 @@ const emptyText = computed(() => emptyMessages[tab.value])
 }
 .dates-shell {
   width: 100%;
-  max-width: 560px;
+  max-width: var(--rm-content-width);
   display: flex;
   flex-direction: column;
   gap: 20px;
   background: var(--rm-bg);
-  border-radius: 28px;
+  border-radius: var(--rm-panel-radius);
   padding: 28px 24px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .head {
@@ -191,30 +186,12 @@ const emptyText = computed(() => emptyMessages[tab.value])
 .head h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
-.back-btn,
-.head-spacer {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-}
-.back-btn {
-  border-radius: 999px;
-  border: 1px solid var(--rm-border);
-  color: var(--rm-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  transition: border-color 0.2s;
-}
-.back-btn:hover {
-  border-color: var(--rm-text);
-  color: var(--rm-text);
-}
+
+
 
 .tabs {
   list-style: none;
@@ -254,7 +231,7 @@ const emptyText = computed(() => emptyMessages[tab.value])
   background: var(--rm-btn-secondary);
   color: var(--rm-accent-dark);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -291,7 +268,7 @@ const emptyText = computed(() => emptyMessages[tab.value])
 .empty h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 28px;
 }
 .empty p {
@@ -303,5 +280,9 @@ const emptyText = computed(() => emptyMessages[tab.value])
   .dates-shell {
     padding: 24px 16px 28px;
   }
+}
+@media (min-width: 901px) {
+  .dates-page { padding: 32px clamp(16px, 4vw, 48px) 56px; }
+  .dates-shell { box-shadow: none; padding: 0; }
 }
 </style>

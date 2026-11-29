@@ -20,7 +20,7 @@
         :loading="saving"
         :show-mock-fields="useMocks"
         @submit="handleSave"
-        @cancel="router.push('/descubrir')"
+        @cancel="router.push('/perfil')"
       />
     </div>
   </div>
@@ -119,14 +119,14 @@ const handleSave = async (data: ProfileFormData) => {
 
 .profile-card {
   width: 100%;
-  max-width: 560px;
+  max-width: var(--rm-content-width);
   display: flex;
   flex-direction: column;
   gap: 28px;
   background: var(--rm-bg);
-  border-radius: 28px;
+  border-radius: var(--rm-panel-radius);
   padding: 40px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 @media (max-width: 380px) {
@@ -144,7 +144,7 @@ const handleSave = async (data: ProfileFormData) => {
 .form-header h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
@@ -181,5 +181,9 @@ const handleSave = async (data: ProfileFormData) => {
   text-align: center;
   font-size: 14px;
   color: var(--rm-text-secondary);
+}
+@media (min-width: 901px) {
+  .profile-page { padding: 32px clamp(16px, 4vw, 48px) 56px; }
+  .profile-card { box-shadow: none; padding: 0; }
 }
 </style>

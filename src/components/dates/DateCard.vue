@@ -131,7 +131,7 @@ const decline = () => {
 }
 .title {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .badge {
   padding: 2px 10px;
@@ -139,7 +139,7 @@ const decline = () => {
   background: var(--rm-btn-secondary);
   color: var(--rm-accent-dark);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .badge.accepted {
   background: var(--rm-success);
@@ -182,7 +182,7 @@ const decline = () => {
 .confirm-text {
   grid-column: 1 / -1;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   text-align: center;
 }
 .btn-accept,
@@ -193,7 +193,7 @@ const decline = () => {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.03em;
   cursor: pointer;
   transition: background 0.2s;
@@ -210,7 +210,7 @@ const decline = () => {
   color: var(--rm-text);
 }
 .btn-decline:hover {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
 }
 .btn-danger {
   background: var(--rm-accent);
@@ -222,7 +222,7 @@ const decline = () => {
 
 .result {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   text-align: center;
 }
 .result.ok {

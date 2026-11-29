@@ -2,7 +2,7 @@
   <div class="auth-page">
     <section class="auth-brand">
       <div class="brand-content">
-        <img :src="logoUrl" alt="RateM Dating" class="logo-img" />
+        <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="logo-img" />
 
         <div class="brand-copy">
           <h2>Conoce gente real. <em>Sin sorpresas.</em></h2>
@@ -10,11 +10,11 @@
         </div>
       </div>
 
-      <span class="copyright">© RateM Dating</span>
+      <span class="copyright">© Rate&amp;Rated Dating</span>
     </section>
 
     <section class="auth-form-side">
-      <img :src="logoUrl" alt="RateM Dating" class="mobile-logo" />
+      <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="mobile-logo" />
 
       <div class="auth-form-card">
         <div class="form-header">
@@ -150,7 +150,7 @@ import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import LegalModal from '../components/LegalModal.vue'
-import logoUrl from '../assets/logo.png'
+import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
@@ -288,7 +288,7 @@ const registerWithGoogle = () => {
 .brand-copy h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 44px;
   line-height: 1.08;
 }
@@ -326,7 +326,7 @@ const registerWithGoogle = () => {
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 28px 22px 24px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .form-header {
@@ -339,7 +339,7 @@ const registerWithGoogle = () => {
 .form-header h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 40px;
   line-height: 1.05;
 }
@@ -374,7 +374,7 @@ const registerWithGoogle = () => {
 
 .field label {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.02em;
 }
 
@@ -467,7 +467,7 @@ const registerWithGoogle = () => {
 }
 
 .checkbox-row a {
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   text-decoration: none;
 }
 
@@ -477,7 +477,7 @@ const registerWithGoogle = () => {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -540,7 +540,7 @@ const registerWithGoogle = () => {
   color: var(--rm-text-secondary);
 }
 .switch-auth a {
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   text-decoration: none;
 }
 

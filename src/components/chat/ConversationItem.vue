@@ -127,7 +127,7 @@ const streakTitle = computed(() => {
 .top h3 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   font-size: 22px;
   line-height: 1.1;
   white-space: nowrap;
@@ -145,7 +145,7 @@ const streakTitle = computed(() => {
   background: var(--rm-btn-secondary);
   color: var(--rm-accent-dark);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .streak-chip.hot {
   background: var(--rm-accent);
@@ -166,7 +166,7 @@ const streakTitle = computed(() => {
 }
 .item.unread .preview {
   color: var(--rm-text);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .badge {
   flex-shrink: 0;
@@ -177,7 +177,7 @@ const streakTitle = computed(() => {
   background: var(--rm-accent);
   color: #fff;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   display: flex;
   align-items: center;
   justify-content: center;

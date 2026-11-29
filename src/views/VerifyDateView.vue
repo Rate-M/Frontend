@@ -2,13 +2,7 @@
   <div class="verify-page">
     <div v-if="invitation && place && conv" class="verify-shell">
       <header class="head">
-        <button type="button" class="back-btn" aria-label="Volver" @click="router.back()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
         <h1>Verificar asistencia</h1>
-        <span class="head-spacer" />
       </header>
 
       <section class="summary">
@@ -78,7 +72,6 @@
         <h2>¡Asistencia verificada!</h2>
         <p>Ambos estuvieron en {{ place.name }} a la hora acordada. Tu cita quedó registrada.</p>
                 <router-link :to="`/cita/${invitation.id}/calificar`" class="btn-primary">Calificar a {{ conv.name }}</router-link>
-        <router-link to="/citas" class="btn-secondary">Volver a mis citas</router-link>
       </section>
 
       <section v-else-if="attendance !== 'unverified'" class="result" :class="{ fail: attendance === 'gps_failed' }" role="status">
@@ -123,7 +116,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useChatStore } from '../stores/chat'
 import { useDatesStore } from '../stores/dates'
 import ManualConfirm from '../components/dates/ManualConfirm.vue'
@@ -133,7 +126,6 @@ import type { GpsPoint, GpsScenario } from '../types/dates'
 import { formatDateTime, formatTime } from '../utils/dateFormat'
 
 const route = useRoute()
-const router = useRouter()
 const chat = useChatStore()
 const dates = useDatesStore()
 
@@ -238,7 +230,7 @@ const failReason = computed(() => {
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 28px 24px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .head {
@@ -249,31 +241,13 @@ const failReason = computed(() => {
 .head h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 30px;
   line-height: 1.1;
   text-align: center;
 }
-.back-btn,
-.head-spacer {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-}
-.back-btn {
-  border-radius: 999px;
-  border: 1px solid var(--rm-border);
-  background: var(--rm-bg);
-  color: var(--rm-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-.back-btn:hover {
-  border-color: var(--rm-text);
-}
+
+
 
 .summary {
   display: flex;
@@ -352,7 +326,7 @@ const failReason = computed(() => {
 .dot-text {
   fill: #fff;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   font-family: var(--font-body);
 }
 .legend {
@@ -403,7 +377,7 @@ const failReason = computed(() => {
   background: var(--rm-btn-secondary);
   color: var(--rm-accent-dark);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .row-text {
   flex: 1;
@@ -464,7 +438,7 @@ const failReason = computed(() => {
 .result h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 28px;
   line-height: 1.1;
 }
@@ -487,7 +461,7 @@ const failReason = computed(() => {
 }
 .demo-title {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--rm-text-muted);
@@ -524,7 +498,7 @@ const failReason = computed(() => {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.05em;
   cursor: pointer;
   display: flex;
@@ -550,7 +524,7 @@ const failReason = computed(() => {
   color: var(--rm-text);
 }
 .btn-secondary:hover {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
   color: var(--rm-text);
 }
 
@@ -573,7 +547,7 @@ const failReason = computed(() => {
 .not-found h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 32px;
   line-height: 1.1;
 }

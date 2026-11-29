@@ -49,13 +49,12 @@ it('carga perfiles reales, conserva la tarjeta si falla el envío y muestra el m
   }
 })
 
-it('pide la ubicación solo tras autorizar, registra el consentimiento y permite retirarlo', async () => {
+it('pide la ubicación solo tras autorizar, registra el consentimiento y deja la revocación en Ajustes', async () => {
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'LOCATION_REQUIRED' }), { status: 409 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'location' })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ locationSaved: true })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ profiles: [] })))
-    .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Revocado' })))
   vi.stubGlobal('fetch', fetchMock)
   const getCurrentPosition = vi.fn((success) => success({ coords: { latitude: 25.541, longitude: -103.443 } }))
   vi.stubGlobal('navigator', { geolocation: { getCurrentPosition } })
@@ -75,12 +74,8 @@ it('pide la ubicación solo tras autorizar, registra el consentimiento y permite
     expect(fetchMock).toHaveBeenNthCalledWith(3, expect.stringMatching(/\/profiles\/me\/location$/), expect.objectContaining({
       method: 'PUT', body: JSON.stringify({ latitude: 25.54, longitude: -103.44 }),
     }))
-    await button('Retirar permiso de ubicación').trigger('click')
-    await flushPromises()
-    expect(fetchMock).toHaveBeenNthCalledWith(5, expect.stringMatching(/\/consents\/location$/), expect.objectContaining({
-      method: 'DELETE',
-    }))
-    expect(button('Autorizar y compartir ubicación').exists()).toBe(true)
+    expect(button('Retirar permiso de ubicación')).toBeUndefined()
+    expect(view.find('router-link-stub[to="/ajustes"]').exists()).toBe(true)
   } finally {
     view.unmount()
   }

@@ -50,10 +50,8 @@ export async function shareDiscoveryLocation(
   token: string,
   { latitude, longitude }: GeolocationCoordinates,
   signal: AbortSignal,
-  onConsentGranted: () => void,
 ) {
   await request('/consents/location', token, { method: 'POST', signal })
-  onConsentGranted()
   await request('/profiles/me/location', token, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -64,4 +62,9 @@ export async function shareDiscoveryLocation(
 
 export function revokeDiscoveryLocation(token: string, signal: AbortSignal) {
   return request('/consents/location', token, { method: 'DELETE', signal })
+}
+
+export async function loadLocationConsent(token: string, signal: AbortSignal) {
+  const consents = await request<{ type: string; revokedAt?: string | null }[]>('/consents/me', token, { signal })
+  return consents.some((consent) => consent.type === 'location' && !consent.revokedAt)
 }

@@ -20,7 +20,7 @@ const CONTENT: Record<VerificationStatus, { icon: IconName; title: string; text:
   idle: {
     icon: 'shield',
     title: 'Verifica tu identidad',
-    text: 'Para usar RateM necesitamos confirmar quién eres. Solo toma unos minutos: una foto de tu identificación y una selfie.'
+    text: 'Para usar Rate&Rated necesitamos confirmar quién eres. Solo toma unos minutos: una foto de tu identificación y una selfie.'
   },
   pending: {
     icon: 'clock',
@@ -120,7 +120,7 @@ onBeforeUnmount(() => store.stopPolling())
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 40px 28px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .status-icon {
@@ -143,7 +143,7 @@ onBeforeUnmount(() => store.stopPolling())
 h1 {
   margin: 8px 0 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 32px;
   line-height: 1.1;
 }
@@ -170,7 +170,7 @@ h1 {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.04em;
   cursor: pointer;
   transition: background 0.2s, opacity 0.2s;
@@ -189,7 +189,7 @@ h1 {
   color: var(--rm-text);
 }
 .btn-secondary:hover:not(:disabled) {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
 }
 .btn-secondary:disabled {
   opacity: 0.6;
