@@ -43,8 +43,12 @@
           <p v-if="section === 'activity'">{{ row.category }} · {{ row.actor }} · {{ row.note }}</p>
           <time v-if="row.at || row.createdAt">{{ formatDate(row.at || row.createdAt) }}</time>
         </div>
-        <button v-if="canEdit(row)" type="button" @click="edit(row)">Abrir acciones</button>
-        <button v-else-if="section === 'verifications' || section === 'places'" type="button" @click="edit(row)">Ver detalle</button>
+        <div v-if="section !== 'activity'" class="controls">
+          <button v-if="section === 'places' && row.status === 'approved' && remainingPlacePhotos(row)"
+            type="button" @click="edit(row, 'photos')">Agregar fotos</button>
+          <button v-if="canEdit(row)" type="button" @click="edit(row)">Abrir acciones</button>
+          <button v-else-if="section === 'verifications' || section === 'places'" type="button" @click="edit(row)">Ver detalle</button>
+        </div>
       </li>
     </ul>
     <div v-if="page > 1 || nextPage" class="controls">
@@ -280,7 +284,10 @@ function hasEvidence(row: Row) {
 
 const readOnlyPlace = computed(() => props.section === 'places' && !!selected.value && !canEdit(selected.value))
 const readOnlyDetail = computed(() => readOnlyVerification.value || readOnlyPlace.value)
-const availablePlacePhotos = computed(() => Math.max(0, 3 - (selected.value?.photos?.length ?? 0)))
+function remainingPlacePhotos(row: Row) {
+  return Math.max(0, 3 - (row.photos?.length ?? 0))
+}
+const availablePlacePhotos = computed(() => selected.value ? remainingPlacePhotos(selected.value) : 0)
 const readOnlyVerification = computed(() => props.section === 'verifications' && !!selected.value && !canEdit(selected.value))
 
 function canEdit(row: Row) {
@@ -468,11 +475,11 @@ async function loadEvidence(row: Row) {
   }
 }
 
-async function edit(row: Row) {
+async function edit(row: Row, initialAction?: string) {
   clearEvidence()
   selected.value = row
   decisionPlacePhotos.value = []
-  action.value = row.provider === 'support' ? '' : Object.keys(actions.value)[0] ?? ''
+  action.value = initialAction ?? (row.provider === 'support' ? '' : Object.keys(actions.value)[0] ?? '')
   note.value = ''
   days.value = 7
   decisionError.value = ''
