@@ -2,8 +2,12 @@
   <section class="review" aria-label="Reseña de la cita">
     <p v-if="error && !dialogOpen" role="alert">{{ error }}</p>
     <button v-if="status?.canReview" type="button" @click="openReview">Escribir reseña</button>
+    <div v-else-if="status?.yourReview" class="review-summary">
+      <span><strong>Reseña enviada</strong> · {{ status.yourReview.rating }}/5</span>
+      <button type="button" @click="openReview">Ver reseña</button>
+    </div>
     <dialog ref="reviewDialog" :aria-labelledby="titleId" @cancel="preventCloseWhileSaving" @close="dialogOpen = false">
-      <form @submit.prevent="submit">
+      <form v-if="status?.canReview" @submit.prevent="submit">
         <h2 :id="titleId">Escribir reseña de la cita</h2>
         <label>Calificación
           <select v-model.number="rating" required autofocus :disabled="busy">
@@ -20,18 +24,24 @@
           <button type="submit" :disabled="busy || !rating">{{ busy ? 'Enviando…' : 'Enviar reseña' }}</button>
         </div>
       </form>
+      <div v-else-if="status?.yourReview" class="review-details">
+        <h2 :id="titleId">Reseña de la cita</h2>
+        <p><strong>Tu reseña</strong> · {{ status.yourReview.rating }}/5</p>
+        <p v-if="status.yourReview.comment">{{ status.yourReview.comment }}</p>
+        <p v-if="status.yourReview.status === 'hidden'" class="review-note">Tu reseña sigue privada hasta que ambas personas califiquen.</p>
+        <template v-if="status.otherReview">
+          <p><strong>Reseña de la otra persona</strong> · {{ status.otherReview.rating }}/5</p>
+          <p v-if="status.otherReview.comment">{{ status.otherReview.comment }}</p>
+        </template>
+        <p v-if="error && dialogOpen" role="alert">{{ error }}</p>
+        <div class="actions">
+          <button v-if="status.yourReview.status === 'hidden'" type="button" :disabled="busy" @click="refresh">Actualizar reseñas</button>
+          <button type="button" @click="reviewDialog?.close()">Cerrar</button>
+        </div>
+      </div>
     </dialog>
-    <template v-if="status?.yourReview">
-      <p>Tu reseña · {{ status.yourReview.rating }}/5</p>
-      <p v-if="status.yourReview.comment">{{ status.yourReview.comment }}</p>
-      <p v-if="status.yourReview.status === 'hidden'">Tu reseña sigue privada hasta que ambos hayan calificado.</p>
-    </template>
-    <template v-if="status?.otherReview">
-      <p>Reseña de la otra persona · {{ status.otherReview.rating }}/5</p>
-      <p v-if="status.otherReview.comment">{{ status.otherReview.comment }}</p>
-    </template>
     <p v-if="status && !status.canReview && !status.yourReview">Ya terminó el plazo para calificar esta cita.</p>
-    <button v-if="error || status?.yourReview?.status === 'hidden'" type="button" :disabled="busy" @click="refresh">Actualizar reseñas</button>
+    <button v-if="error && !status?.yourReview" type="button" :disabled="busy" @click="refresh">Actualizar reseñas</button>
   </section>
 </template>
 
@@ -125,6 +135,11 @@ dialog {
   color: var(--rm-text);
 }
 dialog::backdrop { background: #14121470; }
+.review-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; }
+.review-summary button { padding: 4px 8px; }
+.review-details { display: grid; gap: 10px; }
+.review-details p { margin: 0; overflow-wrap: anywhere; }
+.review-note { color: var(--rm-text-secondary); font-size: 14px; }
 .review form, label { display: grid; gap: 8px; }
 .review form { gap: 14px; }
 h2 { margin: 0; font-size: 20px; }
