@@ -93,8 +93,12 @@ alojamiento, mapas y correo usados en la versión publicada.
 
 ## 7. Conservación y seguridad
 
-Periodos de conservación de cuentas, fotos, ubicación, documentos,
-resultados biométricos y respaldos: [PENDIENTE].
+Las fotos del documento y la selfie que envíes a Soporte están disponibles
+para revisión durante un máximo de siete días desde el envío. Se eliminan
+al vencer ese plazo o si revocas tu autorización, lo que ocurra primero.
+
+Periodos de conservación de cuentas, fotos de perfil, ubicación,
+resultados del proveedor externo y respaldos: [PENDIENTE].
 
 El prototipo guarda contraseñas mediante hash y utiliza tokens de sesión.
 Estas medidas no constituyen una garantía de seguridad absoluta.

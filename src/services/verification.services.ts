@@ -61,6 +61,7 @@ export async function requestIdentityVerification(
   const headers = { Authorization: 'Bearer ' + token }
   const body = new FormData()
   body.set('documentType', documentType)
+  body.set('evidenceRetention', '7d-from-submission')
   for (const [slot, photo] of Object.entries(captures)) {
     if (photo) body.set(slot, await (await fetch(photo)).blob(), slot + '.jpg')
   }

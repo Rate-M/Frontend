@@ -44,6 +44,7 @@
           <time v-if="row.at || row.createdAt">{{ formatDate(row.at || row.createdAt) }}</time>
         </div>
         <button v-if="canEdit(row)" type="button" @click="edit(row)">Abrir acciones</button>
+        <button v-else-if="section === 'verifications'" type="button" @click="edit(row)">Ver detalle</button>
       </li>
     </ul>
     <div v-if="page > 1 || nextPage" class="controls">
@@ -94,29 +95,47 @@
 
     <dialog ref="decisionDialog" aria-labelledby="decision-title" @cancel="cancelDecision" @close="closeDecision">
     <form v-if="selected" class="decision" @submit.prevent="save">
-      <h2 id="decision-title">{{ selected.name || selected.email || 'Revisión de verificación' }}</h2>
-      <p v-if="section === 'verifications' && selected.provider === 'support'">
+      <h2 id="decision-title">{{ selected.name || selected.email || (readOnlyVerification ? 'Detalle de la verificación' : 'Revisión de verificación') }}</h2>
+      <dl v-if="readOnlyVerification" class="verification-details">
+        <dt>Solicitud</dt>
+        <dd>{{ selected._id }}</dd>
+        <dt>Estado</dt>
+        <dd>{{ labels[selected.status ?? ''] ?? selected.status }}</dd>
+        <template v-if="selected.decidedAt || selected.supportReview?.at">
+          <dt>Fecha de decisión</dt>
+          <dd>{{ formatDate(selected.decidedAt ?? selected.supportReview?.at) }}</dd>
+        </template>
+        <template v-if="selected.supportReview?.note">
+          <dt>Motivo registrado</dt>
+          <dd>{{ selected.supportReview.note }}</dd>
+        </template>
+      </dl>
+      <p v-if="section === 'verifications' && selected.provider === 'support' && !readOnlyVerification">
         Comprueba la identidad, la vigencia del documento y la mayoría de edad antes de decidir.
       </p>
       <div v-if="section === 'verifications' && selected.provider === 'support'">
+        <p v-if="readOnlyVerification && evidencePhotos.length">Fotos disponibles hasta {{ formatDate(selected.evidenceExpiresAt) }}.</p>
         <p v-if="loadingEvidence" role="status">Cargando fotos…</p>
+        <p v-else-if="readOnlyVerification && !evidencePhotos.length && !decisionError">Las fotos de esta solicitud ya no están disponibles.</p>
         <figure v-for="photo in evidencePhotos" :key="photo.label">
           <figcaption>{{ photo.label }}</figcaption>
           <img :src="photo.url" :alt="photo.label" style="max-width: 100%; max-height: 340px; object-fit: contain" />
         </figure>
       </div>
-      <label>Acción
-        <select v-model="action" required>
-          <option v-if="selected.provider === 'support'" disabled value="">Selecciona una decisión</option>
-          <option v-for="(label, value) in actions" :key="value" :value="value">{{ label }}</option>
-        </select>
-      </label>
-      <label v-if="action === 'suspend'">Días <input v-model.number="days" type="number" min="1" max="30" required /></label>
-      <label v-if="!roleAction">Motivo <textarea v-model.trim="note" maxlength="300" :required="section === 'verifications' || action !== 'approved'" /></label>
+      <template v-if="!readOnlyVerification">
+        <label>Acción
+          <select v-model="action" required>
+            <option v-if="selected.provider === 'support'" disabled value="">Selecciona una decisión</option>
+            <option v-for="(label, value) in actions" :key="value" :value="value">{{ label }}</option>
+          </select>
+        </label>
+        <label v-if="action === 'suspend'">Días <input v-model.number="days" type="number" min="1" max="30" required /></label>
+        <label v-if="!roleAction">Motivo <textarea v-model.trim="note" maxlength="300" :required="section === 'verifications' || action !== 'approved'" /></label>
+      </template>
       <p v-if="decisionError" role="alert">{{ decisionError }}</p>
       <div class="controls">
-        <button type="submit" :disabled="working || !action || (selected.provider === 'support' && !evidencePhotos.length)">Guardar decisión</button>
-        <button type="button" :disabled="working" @click="decisionDialog?.close()">Cancelar</button>
+        <button v-if="!readOnlyVerification" type="submit" :disabled="working || !action || (selected.provider === 'support' && !evidencePhotos.length)">Guardar decisión</button>
+        <button type="button" :disabled="working" @click="decisionDialog?.close()">{{ readOnlyVerification ? 'Cerrar' : 'Cancelar' }}</button>
       </div>
     </form>
     </dialog>
@@ -146,7 +165,8 @@ interface Row {
   providerStatus?: string
   verificationStatus?: string
   reportCount?: number
-  supportReview?: { note: string }
+  supportReview?: { note: string; at?: string }
+  decidedAt?: string
   address?: string
   hours?: string
   actor?: string
@@ -225,9 +245,15 @@ const actions = computed((): Record<string, string> => {
     restore: 'Restaurar cuenta', ...(admin.value ? { ban: 'Bloquear permanentemente', grant: 'Asignar rol de Soporte' } : {}) }
 })
 
+function hasEvidence(row: Row) {
+  return !!row.evidenceExpiresAt && Date.parse(row.evidenceExpiresAt) > Date.now()
+}
+
+const readOnlyVerification = computed(() => props.section === 'verifications' && !!selected.value && !canEdit(selected.value))
+
 function canEdit(row: Row) {
   if (props.section === 'places') return ['pending', 'approved', 'removed'].includes(row.status ?? '')
-  if (props.section === 'verifications') return !row.supportReview && (row.provider !== 'support' || (row.status === 'pending' && !!row.email && !!row.evidenceExpiresAt && Date.parse(row.evidenceExpiresAt) > Date.now()))
+  if (props.section === 'verifications') return !row.supportReview && (row.provider !== 'support' || (row.status === 'pending' && !!row.email && hasEvidence(row)))
   return props.section === 'users' && (row.role === 'user' || (admin.value && row.role === 'moderator'))
 }
 
@@ -409,7 +435,7 @@ async function edit(row: Row) {
   decisionError.value = ''
   await nextTick()
   decisionDialog.value?.showModal()
-  if (props.section === 'verifications' && row.provider === 'support') void loadEvidence(row)
+  if (props.section === 'verifications' && row.provider === 'support' && hasEvidence(row)) void loadEvidence(row)
 }
 
 function cancelDecision(event: Event) {
@@ -417,7 +443,7 @@ function cancelDecision(event: Event) {
 }
 
 async function save() {
-  if (!selected.value || working.value || !action.value) return
+  if (!selected.value || working.value || !action.value || readOnlyVerification.value) return
   working.value = true
   decisionError.value = ''
   try {
@@ -533,4 +559,7 @@ select { appearance: none; padding-right: 32px; background: white url('../assets
   form.controls input, form.controls select { width:100%; min-width:0; min-height:44px; }
   form.controls button { min-height:44px; }
 }
+.verification-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px 14px; }
+.verification-details dt { color: var(--rm-text-secondary); }
+.verification-details dd { overflow-wrap: anywhere; }
 </style>
