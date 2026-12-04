@@ -88,6 +88,14 @@ export async function loadMyProfile(token: string): Promise<ProfileFormData & { 
   }
 }
 
+export function saveProfileBio(token: string, bio: string) {
+  return save('', token, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bio }),
+  })
+}
+
 export function editMyProfile(token: string, data: ProfileFormData) {
   return save('', token, {
     method: 'PATCH',
