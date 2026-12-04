@@ -40,7 +40,7 @@ export interface ReportDetail extends ReportRow {
     priorReports: number
   } | null
   sanction: ReportSanction | null
-  content: { rating?: number; text?: string; photo?: string; name?: string; bio?: string } | null
+  content: { rating?: number; text?: string; photo?: string; messagePhoto?: boolean; viewOnce?: boolean; name?: string; bio?: string } | null
   audit: { actor: string; at: string; status: ReportStatus; note: string }[]
 }
 
@@ -92,4 +92,8 @@ export function applyReportSanction(
 export function reportPhotoUrl(photo: string) {
   if (!/^\/uploads\/profiles\/[A-Za-z0-9_.-]+$/.test(photo)) return ''
   return new URL(photo, new URL(apiUrl, window.location.origin).origin).href
+}
+
+export function reportMessagePhotoPath(id: string) {
+  return '/moderation/reports/' + encodeURIComponent(id) + '/message-photo'
 }

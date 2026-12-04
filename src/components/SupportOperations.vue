@@ -112,11 +112,8 @@
             title="Mapa del lugar en revisión" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" />
           <a :href="openStreetMapLink(selected.location.coordinates)" target="_blank" rel="noopener">Abrir en OpenStreetMap</a>
         </template>
-        <div v-if="selected.status === 'approved' && selected.photos?.length" class="place-photo-list">
-          <a v-for="(filename, index) in selected.photos" :key="filename" :href="placePhotoUrl(selected._id, filename)" target="_blank" rel="noopener">
-            <img :src="placePhotoUrl(selected._id, filename)" :alt="'Foto ' + (index + 1) + ' de ' + selected.name" loading="lazy" />
-          </a>
-        </div>
+        <PhotoGallery v-if="selected.status === 'approved' && selected.photos?.length"
+          :photos="selectedPlacePhotos" :name="selected.name ?? 'el lugar'" />
       </div>
       <dl v-if="readOnlyVerification" class="verification-details">
         <dt>Solicitud</dt>
@@ -175,6 +172,7 @@ import { onBeforeUnmount, computed, nextTick, ref, watch, reactive, defineAsyncC
 import { useAuthStore } from '../stores/auth'
 import { openStreetMapLink, placeMapEmbed, placePhotoUrl, type AddressMatch, type DatePlace } from '../services/datePlaces'
 import PlacePhotoPicker from './places/PlacePhotoPicker.vue'
+import PhotoGallery from './media/PhotoGallery.vue'
 
 const PlacePinEditor = defineAsyncComponent(() => import('./places/PlacePinEditor.vue'))
 
@@ -218,6 +216,10 @@ const filters = {
 }
 const rows = ref<Row[]>([])
 const selected = ref<Row | null>(null)
+const selectedPlacePhotos = computed(() => {
+  const place = selected.value
+  return place?.photos?.map((filename) => placePhotoUrl(place._id, filename)) ?? []
+})
 const decisionDialog = ref<HTMLDialogElement | null>(null)
 const search = ref('')
 const draftStatus = ref('')
@@ -602,8 +604,6 @@ dialog {
 .place-map { height: min(400px, 55dvh); }
 .place-details { display: grid; gap: 8px; }
 .place-map-preview { width: 100%; height: min(260px, 36dvh); display: block; border: 1px solid var(--rm-border); border-radius: 12px; }
-.place-photo-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.place-photo-list img { display: block; width: 82px; height: 62px; object-fit: cover; border-radius: 8px; }
 .publish { background: var(--rm-accent); color: white; border-color: transparent; }
 dialog::backdrop { background: #14121470; }
 .decision { display: grid; gap: 14px; overflow-wrap:anywhere; }

@@ -30,7 +30,7 @@
         <span class="time">{{ formatListTime(last.sentAt) }}</span>
       </div>
       <div class="bottom">
-        <p class="preview">{{ last.from === 'me' ? 'Tú: ' : '' }}{{ last.text }}</p>
+        <p class="preview">{{ last.from === 'me' ? 'Tú: ' : '' }}{{ last.photo ? '📷 ' + (last.text || (last.viewOnce ? 'Foto de una vez' : 'Foto')) : last.text }}</p>
         <span v-if="conversation.unread" class="badge" :aria-label="`${conversation.unread} mensajes sin leer`">
           {{ conversation.unread }}
         </span>

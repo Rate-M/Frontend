@@ -105,10 +105,13 @@
         <p>ID <code>{{ detail.id }}</code></p>
         <p>{{ detail.reason }}</p>
         <p v-if="detail.content?.rating">Calificación · {{ detail.content.rating }}/5</p>
+        <PrivatePhoto v-if="detail.content?.messagePhoto" class="reported-message-photo"
+          :path="reportMessagePhotoPath(detail.id)" alt="Foto del mensaje reportado" />
+        <p v-if="detail.content?.viewOnce">Enviada como foto de una vez. Se conserva 30 días desde el reporte.</p>
         <blockquote v-if="detail.content?.text">{{ detail.content.text }}</blockquote>
         <div v-else-if="detail.content?.name"><strong>{{ detail.content.name }}</strong><p>{{ detail.content.bio }}</p></div>
         <a v-else-if="photoLink" :href="photoLink" target="_blank" rel="noopener noreferrer">Abrir foto reportada</a>
-        <p v-else-if="!detail.content?.rating">El contenido reportado ya no está disponible.</p>
+        <p v-else-if="!detail.content?.rating && !detail.content?.messagePhoto">El contenido reportado ya no está disponible.</p>
         <section v-if="history.length" class="audit">
           <h3>Historial de decisiones</h3>
           <ul><li v-for="(entry, index) in history" :key="index">
@@ -162,7 +165,8 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import SupportOperations from '../components/SupportOperations.vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { applyReportSanction, sanctionLabels, getReport, listReports, reportPhotoUrl, reportStatuses, reportTypes, updateReport } from '../services/moderation'
+import PrivatePhoto from '../components/media/PrivatePhoto.vue'
+import { applyReportSanction, sanctionLabels, getReport, listReports, reportMessagePhotoPath, reportPhotoUrl, reportStatuses, reportTypes, updateReport } from '../services/moderation'
 import type { ReportDetail, ReportRow, ReportStatus, ReportType, ReportsPage, SanctionAction } from '../services/moderation'
 import logo from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import reportsIcon from '../assets/support/reports.svg'

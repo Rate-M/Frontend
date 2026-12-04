@@ -104,11 +104,8 @@
         <article v-if="selected" class="preview-card">
           <h2>{{ selected.name }}</h2>
           <p v-if="selected.address">{{ selected.address }}</p>
-          <div v-if="'photos' in selected && selected.photos.length" class="place-photos" aria-label="Fotos del lugar">
-            <a v-for="(photo, index) in selected.photos" :key="photo" :href="photo" target="_blank" rel="noopener">
-              <img :src="photo" :alt="'Foto ' + (index + 1) + ' de ' + selected.name" loading="lazy" />
-            </a>
-          </div>
+          <PhotoGallery v-if="'photos' in selected && selected.photos.length" class="place-photos"
+            role="group" aria-label="Fotos del lugar" :photos="selected.photos" :name="selected.name" />
           <div class="actions">
             <router-link class="chip" :to="{ path: '/cita/nueva', query: { lugar: selected.id, categoria: selected.category } }">
               Invitar aquí
@@ -131,6 +128,7 @@ import CategoryIcon from '../components/places/CategoryIcon.vue'
 import { places, categoryLabels } from '../types/places'
 import type { PlaceCategory } from '../types/places'
 import { useAuthStore } from '../stores/auth'
+import PhotoGallery from '../components/media/PhotoGallery.vue'
 import { loadDatePlaceArea, loadPlaceCatalog, openStreetMapLink, placeMapEmbed, proposeDatePlace, searchPlaceAddress, type AddressMatch, type DatePlace } from '../services/datePlaces'
 
 const PlacePinEditor = defineAsyncComponent(() => import('../components/places/PlacePinEditor.vue'))
@@ -516,8 +514,7 @@ h1 {
 .preview-card p { margin: 4px 0 0; color: var(--rm-text-secondary); font-size: 14px; }
 .preview-status { font-size: 14px; color: var(--rm-text-secondary); }
 .actions { margin-top: 12px; }
-.place-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.place-photos img { display: block; width: 82px; height: 62px; border-radius: 8px; object-fit: cover; }
+.place-photos { margin-top: 10px; }
 
 @media (max-width: 900px) {
   .places-page { grid-template-columns: minmax(0, 1fr); min-height: auto; }
