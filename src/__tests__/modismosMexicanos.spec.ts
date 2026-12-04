@@ -33,12 +33,12 @@ describe('Modismos y groserías mexicanas que deben bloquearse', () => {
   })
 })
 
-describe('Defectos conocidos del filtro (it.fails: pasan a fallar cuando se corrijan; entonces quita ".fails")', () => {
-  it.fails('detecta "zorra"', () => {
+describe('Modismos y acentos combinados', () => {
+  it('detecta "zorra"', () => {
     expect(findProhibited('Es una zorra')).toHaveLength(1)
   })
 
-  it.fails('detecta acento combinado (NFD): "cabro\u0301n"', () => {
+  it('detecta acento combinado (NFD): "cabro\u0301n"', () => {
     expect(findProhibited('cabro\u0301n')).toHaveLength(1)
   })
 })

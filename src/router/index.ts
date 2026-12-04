@@ -66,7 +66,8 @@ const router = createRouter({
 
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
-const profileRoutes = new Set(['Discover', 'ProfileCreate', 'ProfileEdit', 'ProfilePhotos', 'PublicProfile', 'MyProfile', 'Settings'])
+const profileRoutes = new Set(['Discover', 'ProfileCreate', 'ProfileEdit', 'ProfilePhotos', 'PublicProfile', 'MyProfile', 'Settings',
+  'Notifications', 'Chats', 'Chat', 'Places', 'DateInvite', 'Dates'])
 
 router.beforeEach(async (to) => {
   if (!useMocks && (to.name === 'VerifyDate' || to.name === 'Review')) {

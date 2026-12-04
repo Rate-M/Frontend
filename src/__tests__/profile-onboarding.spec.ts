@@ -28,3 +28,11 @@ it('lleva a verificación y luego a crear perfil cuando el backend confirma la a
   await router.push('/descubrir')
   expect(router.currentRoute.value.path).toBe('/perfil/crear')
 })
+
+it('protege mensajes, lugares, citas y notificaciones al entrar por URL directa', async () => {
+  setActivePinia(createPinia())
+  for (const path of ['/chat/test', '/lugares', '/citas', '/notificaciones']) {
+    await router.push(path)
+    expect(router.currentRoute.value.path).toBe('/login')
+  }
+})
