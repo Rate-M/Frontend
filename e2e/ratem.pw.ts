@@ -181,6 +181,12 @@ test('Soporte comprueba el marcador y publica un lugar con fotos', async ({ page
   await existing.getByRole('button', { name: 'Abrir acciones' }).click()
   await expect(page.getByTitle('Mapa del lugar en revisión')).toHaveAttribute('src', /marker=25.68%2C-100.31/)
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await existing.getByRole('button', { name: 'Agregar fotos', exact: true }).click()
+  const photos = page.getByRole('dialog', { name: 'Mirador lejano' })
+  await photos.getByLabel('Agregar fotos del lugar').setInputFiles('src/assets/logo.png')
+  await photos.getByRole('button', { name: 'Guardar fotos' }).click()
+  await expect(page.getByText('Fotos agregadas al lugar.')).toBeVisible()
+
 
   await page.route('**/api/moderation/places/address-search', (route) => route.fulfill({
     json: { results: [{ label: 'Avenida de prueba, Torreón', latitude: 25.54, longitude: -103.44 }] },
