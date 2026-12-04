@@ -5,9 +5,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import DateCheckin from '../components/dates/DateCheckin.vue'
 import { useAuthStore } from '../stores/auth'
 
-afterEach(() => { vi.unstubAllGlobals(); localStorage.clear() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear() })
 
 it('permite confirmar manualmente y espera la confirmación de la otra persona', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   const pinia = createPinia()
   useAuthStore(pinia).login('jwt', { id: 'user-a' })
   const request = vi.fn()
@@ -23,9 +24,13 @@ it('permite confirmar manualmente y espera la confirmación de la otra persona',
     expect(request).toHaveBeenNthCalledWith(2, expect.stringMatching(/\/date\/manual-confirmations$/),
       expect.objectContaining({ method: 'POST' }))
     expect(view.text()).toContain('Falta la otra persona')
-    await view.get('button').trigger('click')
+    expect(view.text()).not.toContain('Actualizar asistencia')
+    await vi.advanceTimersByTimeAsync(15000)
     await flushPromises()
     expect(view.text()).toContain('Asistencia confirmada por ambas personas')
+    expect(view.text()).not.toContain('Actualizar asistencia')
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(request).toHaveBeenCalledTimes(3)
   } finally {
     view.unmount()
   }
