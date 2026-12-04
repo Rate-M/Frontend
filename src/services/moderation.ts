@@ -32,6 +32,13 @@ export interface ReportRow {
 }
 
 export interface ReportDetail extends ReportRow {
+  reportedAccount?: {
+    email: string
+    status: 'active' | 'watch' | 'suspended'
+    verificationStatus: string
+    createdAt: string
+    priorReports: number
+  } | null
   sanction: ReportSanction | null
   content: { rating?: number; text?: string; photo?: string; name?: string; bio?: string } | null
   audit: { actor: string; at: string; status: ReportStatus; note: string }[]

@@ -116,9 +116,22 @@
             <p v-if="entry.note">{{ entry.note }}</p>
           </li></ul>
         </section>
+        <section class="reported-account" aria-labelledby="reported-account-title">
+          <h3 id="reported-account-title">Cuenta reportada</h3>
+          <p><strong>{{ detail.reportedUserName || 'Sin nombre de perfil' }}</strong></p>
+          <dl>
+            <div><dt>ID de usuario</dt><dd><code>{{ detail.reportedUser }}</code></dd></div>
+            <template v-if="detail.reportedAccount">
+              <div><dt>Correo</dt><dd>{{ detail.reportedAccount.email }}</dd></div>
+              <div><dt>Estado</dt><dd>{{ accountStatusLabels[detail.reportedAccount.status] }}</dd></div>
+              <div><dt>Verificación</dt><dd>{{ verificationLabels[detail.reportedAccount.verificationStatus] ?? 'Sin estado' }}</dd></div>
+              <div><dt>Fecha de registro</dt><dd>{{ date(detail.reportedAccount.createdAt) }}</dd></div>
+              <div><dt>Reportes previos</dt><dd>{{ detail.reportedAccount.priorReports }}</dd></div>
+            </template>
+          </dl>
+          <p v-if="!detail.reportedAccount">Los datos de esta cuenta no están disponibles.</p>
+        </section>
         <form v-if="!detail.sanction" class="decision sanction" @submit.prevent="sanction">
-          <h3>Cuenta reportada</h3>
-          <p>{{ detail.reportedUserName || detail.reportedUser }}</p>
           <label>Acción
             <select v-model="sanctionAction">
               <option value="warn">Registrar advertencia</option>
@@ -204,6 +217,8 @@ const metrics = computed(() => [
 ])
 const totalLabel = computed(() => result.value ? ' · ' + Object.values(result.value.typeCounts).reduce((a, b) => a + b, 0) : '')
 const formatter = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short' })
+const accountStatusLabels = { active: 'Activa', watch: 'En observación', suspended: 'Suspendida' }
+const verificationLabels: Record<string, string> = { pending: 'Pendiente', approved: 'Aprobada', rejected: 'Rechazada' }
 const date = (value: string) => formatter.format(new Date(value))
 const selectType = (type: ReportType | '') => { selectedType.value = type; page.value = 1 }
 const navigate = (item: NavigationItem) => {
@@ -418,6 +433,12 @@ dialog::backdrop { background:#14121470; }
 dialog p, blockquote, .audit, .decision { margin-top:12px; overflow-wrap:anywhere; }
 blockquote { padding:10px; border-left:3px solid var(--rm-accent); }
 .audit ul { padding-left:20px; }
+.reported-account { margin-top: 14px; padding: 14px; background: var(--rm-surface-muted); border-radius: 12px; }
+.reported-account p { margin-top: 6px; }
+.reported-account dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px 14px; margin-top: 10px; }
+.reported-account dl > div { min-width: 0; }
+.reported-account dt { font-size: 12px; }
+.reported-account dd { margin: 2px 0 0; font: inherit; overflow-wrap: anywhere; }
 .decision textarea { display:block; width:100%; resize:vertical; margin:6px 0 10px; padding:8px; border:1px solid var(--rm-border); border-radius:8px; font:inherit; }
 .detail-actions button:last-child { background:var(--rm-accent); color:white; }
 @media (max-width: 820px) {
