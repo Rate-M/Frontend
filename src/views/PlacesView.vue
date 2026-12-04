@@ -36,13 +36,13 @@
           </button>
         </li>
       </ul>
-      <router-link v-if="!useMocks && !loading && !results.length" class="chip" to="/cita/nueva">
+      <router-link v-if="!useMocks && !loading && !results.length" class="chip manual-place" to="/cita/nueva">
         Elegir un lugar manualmente
       </router-link>
       <details v-if="!useMocks && auth.token" class="propose">
         <summary>Proponer un lugar</summary>
         <form @submit.prevent="selectedAddress ? submitProposal() : lookUpAddress()">
-          <label>Nombre <input v-model.trim="proposal.name" required maxlength="100" /></label>
+          <label>Nombre <input v-model.trim="proposal.name" required maxlength="100" :disabled="searchingAddress || sending" /></label>
           <label>Dirección
             <input v-model.trim="proposal.address" required minlength="5" maxlength="200"
               placeholder="Calle y número, ciudad" :disabled="searchingAddress || sending" />
@@ -54,60 +54,72 @@
               <option value="parque">Parque</option>
             </select>
           </label>
-          <button v-if="!selectedAddress" class="chip" :disabled="searchingAddress || addressMatches.length > 1">
+          <button v-if="!addressMatches.length" class="chip" :disabled="searchingAddress">
             {{ searchingAddress ? 'Buscando…' : 'Buscar dirección' }}
           </button>
-          <label v-if="addressMatches.length > 1">Selecciona el resultado correcto
-            <select v-model="selectedAddress" :disabled="sending">
-              <option :value="null" disabled>Selecciona una dirección</option>
-              <option v-for="match in addressMatches" :key="match.longitude + ':' + match.latitude" :value="match">{{ match.label }}</option>
-            </select>
-          </label>
+          <fieldset v-if="addressMatches.length > 1" class="address-options">
+            <legend>Selecciona la dirección</legend>
+            <label v-for="match in addressMatches" :key="match.longitude + ':' + match.latitude" class="address-option">
+              <input v-model="selectedAddress" type="radio" name="proposal-address" :value="match" :disabled="sending" />
+              <span>{{ match.label }}</span>
+            </label>
+          </fieldset>
           <div v-if="selectedAddress" class="address-match">
             <strong>Ubicación encontrada</strong>
             <p>{{ selectedAddress.label }}</p>
             <a :href="openStreetMapLink([selectedAddress.longitude, selectedAddress.latitude])"
               target="_blank" rel="noopener">Ver punto en el mapa</a>
+            <button v-if="!editingPin" type="button" class="chip adjust-pin" :disabled="sending" ref="adjustPinButton" @click="openPinEditor">
+              Ajustar marcador
+            </button>
           </div>
           <small v-if="addressMatches.length">Datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
-          <button v-if="selectedAddress" class="chip" :disabled="sending">Enviar a Soporte</button>
+          <button v-if="selectedAddress && !editingPin" class="chip" :disabled="sending">Enviar a Soporte</button>
         </form>
         <p v-if="proposalMessage" role="status">{{ proposalMessage }}</p>
       </details>
     </section>
 
-    <section class="places-preview" :class="{ 'with-map': mapUrl }" aria-label="Ubicación del lugar">
-      <PlacesMap v-if="useMocks && demoResults.length" class="demo-map" :places="demoResults"
-        :selected-id="selected?.id ?? null" @select="selectedId = $event" />
-      <iframe v-else-if="mapUrl" class="osm-map" :src="mapUrl" loading="lazy"
-        title="Ubicación del lugar en OpenStreetMap"
-        referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    <section ref="preview" class="places-preview" :class="{ 'with-map': mapUrl, 'editing-pin': editingPin }" aria-label="Ubicación del lugar">
+      <template v-if="editingPin && selectedAddress">
+        <PlacePinEditor :coordinates="[selectedAddress.longitude, selectedAddress.latitude]"
+          @confirm="confirmPin" @cancel="closePinEditor" />
+      </template>
+      <template v-else>
+        <PlacesMap v-if="useMocks && demoResults.length" class="demo-map" :places="demoResults"
+          :selected-id="selected?.id ?? null" @select="selectedId = $event" />
+        <iframe v-else-if="mapUrl" class="osm-map" :src="mapUrl" loading="lazy"
+          title="Ubicación del lugar en OpenStreetMap"
+          referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 
-      <article v-if="selected" class="preview-card">
-        <h2>{{ selected.name }}</h2>
-        <p v-if="selected.address">{{ selected.address }}</p>
-        <div class="actions">
-          <router-link class="chip" :to="{ path: '/cita/nueva', query: { lugar: selected.id, categoria: selected.category } }">
-            Invitar aquí
-          </router-link>
-          <a v-if="'coordinates' in selected" class="chip" :href="openStreetMapLink(selected.coordinates)" target="_blank" rel="noopener">Abrir en OpenStreetMap</a>
-        </div>
-      </article>
-      <p v-else class="preview-card preview-status" role="status">
-        {{ loading ? 'Buscando lugares cercanos…' : 'El mapa no está disponible por ahora.' }}
-      </p>
+        <article v-if="selected" class="preview-card">
+          <h2>{{ selected.name }}</h2>
+          <p v-if="selected.address">{{ selected.address }}</p>
+          <div class="actions">
+            <router-link class="chip" :to="{ path: '/cita/nueva', query: { lugar: selected.id, categoria: selected.category } }">
+              Invitar aquí
+            </router-link>
+            <a v-if="'coordinates' in selected" class="chip" :href="openStreetMapLink(selected.coordinates)" target="_blank" rel="noopener">Abrir en OpenStreetMap</a>
+          </div>
+        </article>
+        <p v-else-if="!mapUrl" class="preview-card preview-status" role="status">
+          {{ loading ? 'Buscando lugares cercanos…' : 'El mapa se centrará cuando compartas tu ubicación o encuentres una dirección.' }}
+        </p>
+      </template>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, defineAsyncComponent, nextTick } from 'vue'
 import PlacesMap from '../components/places/PlacesMap.vue'
 import CategoryIcon from '../components/places/CategoryIcon.vue'
 import { places, categoryLabels } from '../types/places'
 import type { PlaceCategory } from '../types/places'
 import { useAuthStore } from '../stores/auth'
-import { loadDatePlaces, openStreetMapLink, proposeDatePlace, searchPlaceAddress, type AddressMatch, type DatePlace } from '../services/datePlaces'
+import { loadDatePlaceArea, openStreetMapLink, proposeDatePlace, searchPlaceAddress, type AddressMatch, type DatePlace } from '../services/datePlaces'
+
+const PlacePinEditor = defineAsyncComponent(() => import('../components/places/PlacePinEditor.vue'))
 
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 const auth = useAuthStore()
@@ -115,6 +127,8 @@ const auth = useAuthStore()
 
 const category = ref<PlaceCategory | 'all'>(useMocks ? 'all' : 'cafe')
 const nearby = ref<DatePlace[]>([])
+const areaCenter = ref<DatePlace['coordinates'] | null>(null)
+watch(() => auth.token, () => { areaCenter.value = null })
 const loading = ref(false)
 const error = ref('')
 const attempt = ref(0)
@@ -131,8 +145,11 @@ watch([category, () => auth.token, attempt], async ([selectedCategory, token], _
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   try {
-    const places = await loadDatePlaces(token, selectedCategory, controller.signal)
-    if (!controller.signal.aborted) nearby.value = places
+    const area = await loadDatePlaceArea(token, selectedCategory, controller.signal)
+    if (!controller.signal.aborted) {
+      nearby.value = area.places
+      areaCenter.value = area.coordinates
+    }
   } catch (cause) {
     if (!controller.signal.aborted) error.value = cause instanceof Error ? cause.message : 'No pudimos consultar lugares.'
   } finally {
@@ -159,15 +176,21 @@ const results = computed(() => useMocks ? demoResults.value : nearby.value.filte
 const selected = computed(() => results.value.find((place) => place.id === selectedId.value) ?? results.value[0])
 
 const mapUrl = computed(() => {
+  if (useMocks) return null
+  const address = selectedAddress.value
   const place = selected.value
-  if (!place || !('coordinates' in place)) return null
-  const [longitude, latitude] = place.coordinates
+  const marker: DatePlace['coordinates'] | null = address ? [address.longitude, address.latitude]
+    : place && 'coordinates' in place ? place.coordinates : null
+  const center = marker ?? areaCenter.value
+  if (!center) return null
+  const longitude = marker ? center[0] : Math.round(center[0] * 100) / 100
+  const latitude = marker ? center[1] : Math.round(center[1] * 100) / 100
   const params = new URLSearchParams({
     bbox: [Math.max(-180, longitude - 0.008), Math.max(-90, latitude - 0.006),
       Math.min(180, longitude + 0.008), Math.min(90, latitude + 0.006)].join(','),
     layer: 'mapnik',
-    marker: [latitude, longitude].join(','),
   })
+  if (marker) params.set('marker', [latitude, longitude].join(','))
   return `https://www.openstreetmap.org/export/embed.html?${params}`
 })
 
@@ -180,8 +203,32 @@ const sending = ref(false)
 const searchingAddress = ref(false)
 const addressMatches = ref<AddressMatch[]>([])
 const selectedAddress = ref<AddressMatch | null>(null)
+const editingPin = ref(false)
+const preview = ref<HTMLElement | null>(null)
+const adjustPinButton = ref<HTMLButtonElement | null>(null)
 
-watch(() => proposal.address, () => {
+async function openPinEditor() {
+  editingPin.value = true
+  await nextTick()
+  preview.value?.scrollIntoView({ block: 'nearest' })
+}
+
+async function closePinEditor() {
+  editingPin.value = false
+  await nextTick()
+  adjustPinButton.value?.focus()
+}
+
+watch(selectedAddress, () => { editingPin.value = false })
+
+function confirmPin([longitude, latitude]: [number, number]) {
+  if (!selectedAddress.value) return
+  selectedAddress.value = { ...selectedAddress.value, longitude, latitude }
+  void closePinEditor()
+  proposalMessage.value = 'Marcador ajustado. Puedes enviar el lugar a Soporte.'
+}
+
+watch([() => proposal.address, () => proposal.name], () => {
   addressMatches.value = []
   selectedAddress.value = null
 })
@@ -192,8 +239,19 @@ async function lookUpAddress() {
   proposalMessage.value = ''
   try {
     addressMatches.value = await searchPlaceAddress(auth.token, proposal.address)
+    if (!addressMatches.value.length && proposal.name) {
+      const segments = proposal.address.split(',').map((part) => part.trim())
+      const postalCity = segments.find((part) => /^\d{5}\s+\p{L}/u.test(part))
+      const city = postalCity?.replace(/^\d{5}\s+/, '') ?? (segments.length === 2 ? segments[1] : '')
+      if (city) {
+        const businessName = searchText(proposal.name)
+        const matches = await searchPlaceAddress(auth.token, `${proposal.name}, ${city}`)
+        addressMatches.value = matches.filter((match) => searchText(match.label.split(',')[0] ?? '').includes(businessName))
+        if (addressMatches.value.length) proposalMessage.value = 'Encontramos el lugar por nombre. Confirma el punto en el mapa antes de enviarlo.'
+      }
+    }
     if (addressMatches.value.length === 1) selectedAddress.value = addressMatches.value[0] ?? null
-    if (!addressMatches.value.length) proposalMessage.value = 'No encontramos esa dirección. Agrega la colonia o la ciudad y vuelve a buscar.'
+    if (!addressMatches.value.length) proposalMessage.value = 'No encontramos esa dirección. Revisa que estén el nombre del lugar, la calle y la ciudad.'
   } catch (error) {
     proposalMessage.value = error instanceof Error ? error.message : 'No pudimos buscar esa dirección.'
   } finally {
@@ -203,7 +261,7 @@ async function lookUpAddress() {
 
 async function submitProposal() {
   const match = selectedAddress.value
-  if (sending.value || !auth.token || !match) return
+  if (sending.value || editingPin.value || !auth.token || !match) return
   sending.value = true
   proposalMessage.value = ''
   try {
@@ -224,7 +282,7 @@ async function submitProposal() {
   grid-template-columns: minmax(290px, 38%) minmax(0, 1fr);
   min-height: 100dvh;
 }
-.places-list { padding: 32px clamp(16px, 2.3vw, 36px); }
+.places-list { min-width: 0; padding: 32px clamp(16px, 2.3vw, 36px); }
 
 
 h1 {
@@ -319,13 +377,45 @@ h1 {
   font-size: 14px;
   color: var(--rm-text-secondary);
 }
-.propose { margin-top: 24px; }
+.manual-place { display: inline-block; margin-top: 12px; }
+.notice { margin: 0; }
+.propose {
+  margin-top: 20px;
+  padding: 14px;
+  border: 1px solid var(--rm-border);
+  border-radius: 16px;
+}
 .address-match { padding: 12px; border: 1px solid var(--rm-border); border-radius: 12px; }
-.address-match p { margin: 4px 0; }
+.adjust-pin { display: block; margin-top: 8px; }
+.address-match p { margin: 4px 0; overflow-wrap: anywhere; }
 .propose summary { cursor: pointer; }
-.propose form, .propose label { display: grid; gap: 8px; }
-.propose form { margin-top: 12px; }
-.propose input, .propose select { font: inherit; padding: 8px; }
+.propose form, .propose label { display: grid; gap: 8px; min-width: 0; }
+.propose form { margin-top: 14px; gap: 12px; }
+.propose input:not([type="radio"]), .propose select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--rm-border);
+  border-radius: 10px;
+  background: var(--rm-bg);
+  color: inherit;
+  font: inherit;
+}
+.address-options { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.address-options legend { margin-bottom: 8px; }
+.propose .address-option {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  padding: 10px;
+  border: 1px solid var(--rm-border);
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.address-option:has(input:checked) { border-color: var(--rm-accent); }
+.address-option input { margin: 3px 0 0; accent-color: var(--rm-accent); }
 .notice strong { color: var(--rm-text); }
 .notice p { margin: 6px 0 12px; }
 .places-preview {
@@ -348,7 +438,8 @@ h1 {
   height: 100%;
 }
 .demo-map { border: 0; border-radius: 0; }
-.with-map { grid-template-rows: minmax(200px, 1fr) auto; padding: 0; }
+.with-map { grid-template-rows: minmax(0, 1fr) auto; padding: 0; }
+.places-preview.editing-pin { display: block; padding: 0; }
 .osm-map { position: static; z-index: auto; border: 0; }
 .with-map .preview-card {
   width: 100%;

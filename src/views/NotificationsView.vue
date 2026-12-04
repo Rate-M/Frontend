@@ -30,6 +30,9 @@
             </p>
             <p class="text">{{ n.text }}</p>
             <span class="time">{{ timeAgo(n.createdAt) }}</span>
+            <router-link v-if="n.matchId" class="open-chat" :to="{ name: 'Chat', params: { id: n.matchId } }">
+              Abrir chat
+            </router-link>
           </div>
 
           <span v-if="!n.read" class="dot" aria-label="Sin leer" />
@@ -63,6 +66,8 @@ const timeAgo = (ts: number) => {
 </script>
 
 <style scoped>
+.open-chat { display: block; width: fit-content; margin-top: 8px; color: var(--rm-accent-dark); }
+
 .notif-page {
   min-height: 100vh;
   display: flex;

@@ -1,6 +1,10 @@
 <template>
   <section class="operations">
     <h1>{{ titles[section] }}</h1>
+    <div v-if="section === 'places'">
+      <button type="button" class="publish" @click="placeDialog?.showModal()">Agregar lugar</button>
+    </div>
+    <p v-if="section === 'places' && placeMessage" role="status">{{ placeMessage }}</p>
     <form v-if="section === 'users' && canInvite" class="invite-form controls" @submit.prevent="sendSupportInvite">
       <label>Correo de la persona que quieres invitar
         <input v-model.trim="inviteEmail" type="email" required maxlength="254" />
@@ -48,6 +52,46 @@
       <button :disabled="!nextPage || loading" @click="page++">Siguiente</button>
     </div>
 
+    <dialog v-if="section === 'places'" ref="placeDialog" class="place-dialog" aria-labelledby="place-title" @cancel="blockBusyPlace">
+      <form class="decision" @submit.prevent="publishPlace">
+        <h2 id="place-title">Agregar lugar al catálogo</h2>
+        <fieldset :disabled="placeBusy" class="place-fields">
+          <label>Nombre <input v-model.trim="placeDraft.name" maxlength="100" required /></label>
+          <label>Dirección <input v-model.trim="placeDraft.address" placeholder="Calle y número, ciudad" minlength="5" maxlength="200" required /></label>
+          <label>Categoría
+            <select v-model="placeDraft.category">
+              <option value="cafe">Café</option>
+              <option value="restaurante">Restaurante</option>
+              <option value="parque">Parque</option>
+            </select>
+          </label>
+          <button v-if="!placeMatches.length" type="button" :disabled="placeDraft.address.length < 5" @click="lookupPlace">
+            {{ placeBusy ? 'Buscando…' : 'Buscar dirección' }}
+          </button>
+          <fieldset v-if="placeMatches.length > 1 && !editingPlacePin" class="place-fields">
+            <legend>Selecciona la dirección</legend>
+            <label v-for="match in placeMatches" :key="match.longitude + ':' + match.latitude" class="place-match">
+              <input type="radio" name="support-place-match" :checked="selectedPlaceMatch === match" @change="selectPlace(match)" />
+              <span>{{ match.label }}</span>
+            </label>
+          </fieldset>
+        </fieldset>
+        <template v-if="placePin">
+          <p>{{ placePin.label }}</p>
+          <div v-if="editingPlacePin" class="place-map">
+            <PlacePinEditor :coordinates="[placePin.longitude, placePin.latitude]" @cancel="editingPlacePin = false"
+              @confirm="adjustPlacePin" />
+          </div>
+          <button v-else type="button" :disabled="placeBusy" @click="editingPlacePin = true">Ajustar marcador</button>
+        </template>
+        <p v-if="placeError" role="alert">{{ placeError }}</p>
+        <div class="controls">
+          <button type="submit" :disabled="!placePin || placeBusy || editingPlacePin">Publicar lugar</button>
+          <button type="button" :disabled="placeBusy" @click="placeDialog?.close()">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog ref="decisionDialog" aria-labelledby="decision-title" @cancel="cancelDecision" @close="closeDecision">
     <form v-if="selected" class="decision" @submit.prevent="save">
       <h2 id="decision-title">{{ selected.name || selected.email || 'Revisión de verificación' }}</h2>
@@ -80,8 +124,11 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, computed, nextTick, ref, watch } from 'vue'
+import { onBeforeUnmount, computed, nextTick, ref, watch, reactive, defineAsyncComponent } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import type { AddressMatch, DatePlace } from '../services/datePlaces'
+
+const PlacePinEditor = defineAsyncComponent(() => import('./places/PlacePinEditor.vue'))
 
 type Section = 'places' | 'users' | 'verifications' | 'activity'
 interface Row {
@@ -110,10 +157,10 @@ interface Row {
 const props = defineProps<{ section: Section }>()
 const auth = useAuthStore()
 const api = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api').replace(/\/$/, '')
-const titles = { places: 'Lugares propuestos', users: 'Usuarios', verifications: 'Verificaciones', activity: 'Registro de actividad' }
-const labels: Record<string, string> = { pending: 'Pendiente', approved: 'Aprobado', rejected: 'Rechazado', expired: 'Vencido', active: 'Activa', watch: 'En observación', suspended: 'Suspendida' }
+const titles = { places: 'Lugares', users: 'Usuarios', verifications: 'Verificaciones', activity: 'Registro de actividad' }
+const labels: Record<string, string> = { pending: 'Pendiente', approved: 'Aprobado', rejected: 'Rechazado', removed: 'Retirado', expired: 'Vencido', active: 'Activa', watch: 'En observación', suspended: 'Suspendida' }
 const filters = {
-  places: { pending: labels.pending, approved: labels.approved, rejected: labels.rejected },
+  places: { pending: labels.pending, approved: labels.approved, rejected: labels.rejected, removed: labels.removed },
   users: { active: labels.active, watch: labels.watch, suspended: labels.suspended },
   verifications: { pending: labels.pending, approved: labels.approved, rejected: labels.rejected, expired: labels.expired },
   activity: { reports: 'Reportes', places: 'Lugares', users: 'Usuarios', verifications: 'Verificaciones' },
@@ -165,7 +212,11 @@ async function sendSupportInvite() {
 
 const roleAction = computed(() => ['grant', 'revoke'].includes(action.value))
 const actions = computed((): Record<string, string> => {
-  if (props.section === 'places') return { approved: 'Aprobar y publicar', rejected: 'Rechazar' }
+  if (props.section === 'places') {
+    if (selected.value?.status === 'approved') return { removed: 'Quitar del catálogo' }
+    if (selected.value?.status === 'removed') return { approved: 'Restaurar en el catálogo' }
+    return { approved: 'Aprobar y publicar', rejected: 'Rechazar' }
+  }
   if (props.section === 'verifications') return selected.value?.provider === 'support'
     ? { approved: 'Aprobar identidad', rejected: 'Rechazar identidad' }
     : { review: 'Registrar revisión' }
@@ -175,7 +226,7 @@ const actions = computed((): Record<string, string> => {
 })
 
 function canEdit(row: Row) {
-  if (props.section === 'places') return row.status === 'pending'
+  if (props.section === 'places') return ['pending', 'approved', 'removed'].includes(row.status ?? '')
   if (props.section === 'verifications') return !row.supportReview && (row.provider !== 'support' || (row.status === 'pending' && !!row.email && !!row.evidenceExpiresAt && Date.parse(row.evidenceExpiresAt) > Date.now()))
   return props.section === 'users' && (row.role === 'user' || (admin.value && row.role === 'moderator'))
 }
@@ -194,6 +245,80 @@ async function request(path: string, options: RequestInit = {}) {
     throw new Error(result?.message ?? 'No pudimos completar la operación.')
   }
   return response
+}
+
+const placeDialog = ref<HTMLDialogElement | null>(null)
+const placeDraft = reactive({ name: '', address: '', category: 'cafe' as DatePlace['category'] })
+const placeMatches = ref<AddressMatch[]>([])
+const placePin = ref<AddressMatch | null>(null)
+const selectedPlaceMatch = ref<AddressMatch | null>(null)
+const editingPlacePin = ref(false)
+const placeBusy = ref(false)
+const placeError = ref('')
+const placeMessage = ref('')
+const jsonHeaders = { 'Content-Type': 'application/json' }
+
+watch(() => placeDraft.address, () => {
+  placeMatches.value = []
+  placePin.value = null
+  selectedPlaceMatch.value = null
+  editingPlacePin.value = false
+  placeError.value = ''
+})
+
+function blockBusyPlace(event: Event) {
+  if (placeBusy.value) event.preventDefault()
+}
+
+function selectPlace(match: AddressMatch) {
+  selectedPlaceMatch.value = match
+  placePin.value = { ...match }
+}
+
+function adjustPlacePin([longitude, latitude]: [number, number]) {
+  if (!placePin.value) return
+  Object.assign(placePin.value, { longitude, latitude })
+  editingPlacePin.value = false
+}
+
+async function lookupPlace() {
+  if (placeBusy.value || placeDraft.address.length < 5) return
+  placeBusy.value = true
+  placeError.value = ''
+  try {
+    const response = await request('places/address-search', {
+      method: 'POST', headers: jsonHeaders, body: JSON.stringify({ address: placeDraft.address }),
+    })
+    const data = await response.json() as { results: AddressMatch[] }
+    placeMatches.value = data.results
+    if (data.results.length === 1) placePin.value = data.results[0] ?? null
+    if (!data.results.length) placeError.value = 'No encontramos la dirección. Prueba con calle, número y ciudad.'
+  } catch (cause) {
+    placeError.value = cause instanceof Error ? cause.message : 'No pudimos buscar la dirección.'
+  } finally {
+    placeBusy.value = false
+  }
+}
+
+async function publishPlace() {
+  if (!placePin.value || placeBusy.value || editingPlacePin.value) return
+  placeBusy.value = true
+  placeError.value = ''
+  placeMessage.value = ''
+  try {
+    const { longitude, latitude } = placePin.value
+    await request('places', {
+      method: 'POST', headers: jsonHeaders, body: JSON.stringify({ ...placeDraft, longitude, latitude }),
+    })
+    placeMessage.value = `${placeDraft.name} ya está en el catálogo.`
+    Object.assign(placeDraft, { name: '', address: '', category: 'cafe' })
+    placeDialog.value?.close()
+    reload.value++
+  } catch (cause) {
+    placeError.value = cause instanceof Error ? cause.message : 'No pudimos publicar el lugar.'
+  } finally {
+    placeBusy.value = false
+  }
 }
 
 function params(number: number) {
@@ -311,6 +436,9 @@ async function save() {
       body = { action: action.value, reason: note.value, ...(action.value === 'suspend' ? { days: days.value } : {}) }
     }
     await request(path, { method: 'PATCH', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
+    if (props.section === 'places' && (action.value === 'removed' || selected.value.status === 'removed')) {
+      placeMessage.value = action.value === 'removed' ? 'Lugar retirado del catálogo.' : 'Lugar restaurado en el catálogo.'
+    }
     decisionDialog.value?.close()
     reload.value++
   } catch (cause) {
@@ -378,6 +506,13 @@ dialog {
   border-radius: 18px;
   color: var(--rm-text);
 }
+.place-dialog { width: min(620px, calc(100% - 32px)); }
+.place-fields { display: grid; gap: 10px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.place-fields input:not([type='radio']) { width: 100%; min-width: 0; }
+.place-fields legend { margin-bottom: 8px; }
+.place-fields .place-match { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 8px; border: 1px solid var(--rm-border); border-radius: 10px; }
+.place-map { height: min(400px, 55dvh); }
+.publish { background: var(--rm-accent); color: white; border-color: transparent; }
 dialog::backdrop { background: #14121470; }
 .decision { display: grid; gap: 14px; overflow-wrap:anywhere; }
 .decision select, .decision textarea { width: 100%; min-width: 0; }
