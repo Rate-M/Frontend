@@ -1,6 +1,13 @@
 <template>
   <section class="operations">
     <h1>{{ titles[section] }}</h1>
+    <form v-if="section === 'users' && canInvite" class="invite-form controls" @submit.prevent="sendSupportInvite">
+      <label>Correo de la persona que quieres invitar
+        <input v-model.trim="inviteEmail" type="email" required maxlength="254" />
+      </label>
+      <button :disabled="sendingInvite">{{ sendingInvite ? 'Enviando…' : 'Invitar a Soporte' }}</button>
+      <p v-if="inviteFeedback" :role="inviteFailed ? 'alert' : 'status'">{{ inviteFeedback }}</p>
+    </form>
     <form class="controls" @submit.prevent="filter">
       <label v-if="section !== 'activity'">Buscar
         <input v-model.trim="search" maxlength="100" />
@@ -128,6 +135,34 @@ const action = ref('')
 const note = ref('')
 const days = ref(7)
 const admin = computed(() => auth.user?.role === 'admin')
+const canInvite = computed(() => admin.value || auth.user?.canInviteSupport === true)
+const inviteEmail = ref('')
+const inviteFeedback = ref('')
+const inviteFailed = ref(false)
+const sendingInvite = ref(false)
+
+async function sendSupportInvite() {
+  if (sendingInvite.value || !inviteEmail.value) return
+  sendingInvite.value = true
+  inviteFailed.value = false
+  inviteFeedback.value = ''
+  try {
+    const response = await request('support-invitations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: inviteEmail.value }),
+    })
+    const result = await response.json()
+    inviteFeedback.value = result.message
+    inviteEmail.value = ''
+  } catch (cause) {
+    inviteFailed.value = true
+    inviteFeedback.value = cause instanceof Error ? cause.message : 'No pudimos enviar la invitación.'
+  } finally {
+    sendingInvite.value = false
+  }
+}
+
 const roleAction = computed(() => ['grant', 'revoke'].includes(action.value))
 const actions = computed((): Record<string, string> => {
   if (props.section === 'places') return { approved: 'Aprobar y publicar', rejected: 'Rechazar' }
@@ -318,6 +353,10 @@ async function exportCsv() {
 </script>
 
 <style scoped>
+.invite-form { padding: 16px; margin-bottom: 16px; border: 1px solid var(--rm-border); border-radius: 14px; }
+.invite-form p { flex-basis: 100%; margin: 0; }
+.invite-form [role='alert'] { color: var(--rm-accent); }
+
 .operations { display: grid; gap: 18px; min-width: 0; }
 h1, h2 { font-family: var(--font-heading); }
 h1 { font-size: 44px; }
