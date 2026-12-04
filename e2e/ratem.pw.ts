@@ -65,6 +65,15 @@ test('soporte aprueba una solicitud y habilita el acceso al perfil', async ({ pa
     await capture(staff, info, 'decision-soporte')
     await staff.getByRole('button', { name: 'Guardar decisión' }).click()
     await expect(staff.getByRole('listitem').getByText('Aprobado', { exact: true })).toBeVisible()
+    await staff.getByRole('button', { name: 'Ver detalle' }).click()
+    const detail = staff.getByRole('dialog', { name: 'Detalle de la verificación' })
+    await expect(detail.getByText('Identidad y mayoría de edad comprobadas en la prueba.')).toBeVisible()
+    await expect(detail.getByRole('img', { name: 'Frente del documento' })).toBeVisible()
+    await expect(detail.getByRole('img', { name: 'Reverso del documento' })).toBeVisible()
+    await expect(detail.getByRole('button', { name: 'Guardar decisión' })).toHaveCount(0)
+    await detail.getByRole('button', { name: 'Cerrar', exact: true }).click()
+    await staff.getByRole('button', { name: 'Ver detalle' }).click()
+    await expect(detail.getByRole('img', { name: 'Frente del documento' })).toBeVisible()
   } finally {
     await staff.close()
   }

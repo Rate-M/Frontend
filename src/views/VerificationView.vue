@@ -124,7 +124,7 @@
             Esta es una versión de prueba: tus fotos se guardan solo de forma temporal en este
             navegador y se eliminan al terminar la verificación.
           </p>
-          <p v-else>Soporte revisará tus fotos. Se eliminan al resolver la solicitud o al vencer el plazo de siete días.</p>
+          <p v-else>Solo Soporte puede consultar tus fotos durante los siete días posteriores al envío, incluso después de resolver la solicitud. Si revocas tu autorización, se eliminan antes.</p>
         </div>
 
         <label for="vf-consent" class="checkbox-row">
