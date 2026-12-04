@@ -10,6 +10,7 @@ export interface DatePlace {
   category: SearchCategory
   address: string
   coordinates: [number, number]
+  photos: string[]
 }
 
 interface CatalogPlace {
@@ -18,6 +19,7 @@ interface CatalogPlace {
   category: SearchCategory
   address: string
   location: { coordinates: [number, number] }
+  photos?: string[]
 }
 
 function toDatePlace(place: CatalogPlace): DatePlace {
@@ -27,6 +29,7 @@ function toDatePlace(place: CatalogPlace): DatePlace {
     category: place.category,
     address: place.address,
     coordinates: place.location.coordinates,
+    photos: place.photos?.map((filename) => placePhotoUrl(place._id, filename)) ?? [],
   }
 }
 
@@ -113,4 +116,19 @@ export async function proposeDatePlace(token: string, place: {
 
 export function openStreetMapLink([longitude, latitude]: [number, number]) {
   return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`
+}
+
+
+export function placePhotoUrl(id: string, filename: string) {
+  return `${apiUrl}/places/community/${encodeURIComponent(id)}/photos/${encodeURIComponent(filename)}`
+}
+
+export function placeMapEmbed([longitude, latitude]: [number, number], marker = true) {
+  const params = new URLSearchParams({
+    bbox: [Math.max(-180, longitude - 0.008), Math.max(-90, latitude - 0.006),
+      Math.min(180, longitude + 0.008), Math.min(90, latitude + 0.006)].join(','),
+    layer: 'mapnik',
+  })
+  if (marker) params.set('marker', [latitude, longitude].join(','))
+  return `https://www.openstreetmap.org/export/embed.html?${params}`
 }

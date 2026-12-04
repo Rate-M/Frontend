@@ -44,7 +44,7 @@
           <time v-if="row.at || row.createdAt">{{ formatDate(row.at || row.createdAt) }}</time>
         </div>
         <button v-if="canEdit(row)" type="button" @click="edit(row)">Abrir acciones</button>
-        <button v-else-if="section === 'verifications'" type="button" @click="edit(row)">Ver detalle</button>
+        <button v-else-if="section === 'verifications' || section === 'places'" type="button" @click="edit(row)">Ver detalle</button>
       </li>
     </ul>
     <div v-if="page > 1 || nextPage" class="controls">
@@ -83,8 +83,13 @@
             <PlacePinEditor :coordinates="[placePin.longitude, placePin.latitude]" @cancel="editingPlacePin = false"
               @confirm="adjustPlacePin" />
           </div>
-          <button v-else type="button" :disabled="placeBusy" @click="editingPlacePin = true">Ajustar marcador</button>
+          <template v-else>
+            <iframe class="place-map-preview" :src="placeMapEmbed([placePin.longitude, placePin.latitude])"
+              title="Mapa de la ubicación que se va a publicar" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" />
+            <button type="button" :disabled="placeBusy" @click="editingPlacePin = true">Ajustar marcador</button>
+          </template>
         </template>
+        <PlacePhotoPicker v-model="newPlacePhotos" label="Fotos del lugar (opcional)" :limit="3" :disabled="placeBusy" />
         <p v-if="placeError" role="alert">{{ placeError }}</p>
         <div class="controls">
           <button type="submit" :disabled="!placePin || placeBusy || editingPlacePin">Publicar lugar</button>
@@ -93,9 +98,22 @@
       </form>
     </dialog>
 
-    <dialog ref="decisionDialog" aria-labelledby="decision-title" @cancel="cancelDecision" @close="closeDecision">
+    <dialog ref="decisionDialog" :class="{ 'place-dialog': section === 'places' }" aria-labelledby="decision-title" @cancel="cancelDecision" @close="closeDecision">
     <form v-if="selected" class="decision" @submit.prevent="save">
       <h2 id="decision-title">{{ selected.name || selected.email || (readOnlyVerification ? 'Detalle de la verificación' : 'Revisión de verificación') }}</h2>
+      <div v-if="section === 'places'" class="place-details">
+        <p>{{ selected.address }}</p>
+        <template v-if="selected.location?.coordinates">
+          <iframe class="place-map-preview" :src="placeMapEmbed(selected.location.coordinates)"
+            title="Mapa del lugar en revisión" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" />
+          <a :href="openStreetMapLink(selected.location.coordinates)" target="_blank" rel="noopener">Abrir en OpenStreetMap</a>
+        </template>
+        <div v-if="selected.status === 'approved' && selected.photos?.length" class="place-photo-list">
+          <a v-for="(filename, index) in selected.photos" :key="filename" :href="placePhotoUrl(selected._id, filename)" target="_blank" rel="noopener">
+            <img :src="placePhotoUrl(selected._id, filename)" :alt="'Foto ' + (index + 1) + ' de ' + selected.name" loading="lazy" />
+          </a>
+        </div>
+      </div>
       <dl v-if="readOnlyVerification" class="verification-details">
         <dt>Solicitud</dt>
         <dd>{{ selected._id }}</dd>
@@ -122,7 +140,7 @@
           <img :src="photo.url" :alt="photo.label" style="max-width: 100%; max-height: 340px; object-fit: contain" />
         </figure>
       </div>
-      <template v-if="!readOnlyVerification">
+      <template v-if="!readOnlyDetail">
         <label>Acción
           <select v-model="action" required>
             <option v-if="selected.provider === 'support'" disabled value="">Selecciona una decisión</option>
@@ -130,12 +148,18 @@
           </select>
         </label>
         <label v-if="action === 'suspend'">Días <input v-model.number="days" type="number" min="1" max="30" required /></label>
-        <label v-if="!roleAction">Motivo <textarea v-model.trim="note" maxlength="300" :required="section === 'verifications' || action !== 'approved'" /></label>
+        <label v-if="!roleAction && action !== 'photos'">Motivo <textarea v-model.trim="note" maxlength="300" :required="section === 'verifications' || action !== 'approved'" /></label>
+        <PlacePhotoPicker v-if="section === 'places' && availablePlacePhotos && (action === 'approved' || action === 'photos')"
+          v-model="decisionPlacePhotos" :label="action === 'photos' ? 'Agregar fotos del lugar' : 'Fotos del lugar (opcional)'"
+          :limit="availablePlacePhotos" :disabled="working" />
       </template>
       <p v-if="decisionError" role="alert">{{ decisionError }}</p>
       <div class="controls">
-        <button v-if="!readOnlyVerification" type="submit" :disabled="working || !action || (selected.provider === 'support' && !evidencePhotos.length)">Guardar decisión</button>
-        <button type="button" :disabled="working" @click="decisionDialog?.close()">{{ readOnlyVerification ? 'Cerrar' : 'Cancelar' }}</button>
+        <button v-if="!readOnlyDetail" type="submit" :disabled="working || !action ||
+          (selected.provider === 'support' && !evidencePhotos.length) || (action === 'photos' && !decisionPlacePhotos.length)">
+          {{ action === 'photos' ? 'Guardar fotos' : 'Guardar decisión' }}
+        </button>
+        <button type="button" :disabled="working" @click="decisionDialog?.close()">{{ readOnlyDetail ? 'Cerrar' : 'Cancelar' }}</button>
       </div>
     </form>
     </dialog>
@@ -145,7 +169,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, computed, nextTick, ref, watch, reactive, defineAsyncComponent } from 'vue'
 import { useAuthStore } from '../stores/auth'
-import type { AddressMatch, DatePlace } from '../services/datePlaces'
+import { openStreetMapLink, placeMapEmbed, placePhotoUrl, type AddressMatch, type DatePlace } from '../services/datePlaces'
+import PlacePhotoPicker from './places/PlacePhotoPicker.vue'
 
 const PlacePinEditor = defineAsyncComponent(() => import('./places/PlacePinEditor.vue'))
 
@@ -169,6 +194,8 @@ interface Row {
   decidedAt?: string
   address?: string
   hours?: string
+  location?: { coordinates: [number, number] }
+  photos?: string[]
   actor?: string
   note?: string
   createdAt?: string
@@ -233,7 +260,9 @@ async function sendSupportInvite() {
 const roleAction = computed(() => ['grant', 'revoke'].includes(action.value))
 const actions = computed((): Record<string, string> => {
   if (props.section === 'places') {
-    if (selected.value?.status === 'approved') return { removed: 'Quitar del catálogo' }
+    if (selected.value?.status === 'approved') {
+      return availablePlacePhotos.value ? { photos: 'Agregar fotos', removed: 'Quitar del catálogo' } : { removed: 'Quitar del catálogo' }
+    }
     if (selected.value?.status === 'removed') return { approved: 'Restaurar en el catálogo' }
     return { approved: 'Aprobar y publicar', rejected: 'Rechazar' }
   }
@@ -249,6 +278,9 @@ function hasEvidence(row: Row) {
   return !!row.evidenceExpiresAt && Date.parse(row.evidenceExpiresAt) > Date.now()
 }
 
+const readOnlyPlace = computed(() => props.section === 'places' && !!selected.value && !canEdit(selected.value))
+const readOnlyDetail = computed(() => readOnlyVerification.value || readOnlyPlace.value)
+const availablePlacePhotos = computed(() => Math.max(0, 3 - (selected.value?.photos?.length ?? 0)))
 const readOnlyVerification = computed(() => props.section === 'verifications' && !!selected.value && !canEdit(selected.value))
 
 function canEdit(row: Row) {
@@ -282,6 +314,15 @@ const editingPlacePin = ref(false)
 const placeBusy = ref(false)
 const placeError = ref('')
 const placeMessage = ref('')
+const newPlacePhotos = ref<File[]>([])
+const decisionPlacePhotos = ref<File[]>([])
+
+function placeForm(details: Record<string, string | number>, files: File[]) {
+  const body = new FormData()
+  for (const [key, value] of Object.entries(details)) body.set(key, String(value))
+  for (const file of files) body.append('photos', file)
+  return body
+}
 const jsonHeaders = { 'Content-Type': 'application/json' }
 
 watch(() => placeDraft.address, () => {
@@ -334,10 +375,11 @@ async function publishPlace() {
   try {
     const { longitude, latitude } = placePin.value
     await request('places', {
-      method: 'POST', headers: jsonHeaders, body: JSON.stringify({ ...placeDraft, longitude, latitude }),
+      method: 'POST', body: placeForm({ ...placeDraft, longitude, latitude }, newPlacePhotos.value),
     })
     placeMessage.value = `${placeDraft.name} ya está en el catálogo.`
     Object.assign(placeDraft, { name: '', address: '', category: 'cafe' })
+    newPlacePhotos.value = []
     placeDialog.value?.close()
     reload.value++
   } catch (cause) {
@@ -429,6 +471,7 @@ async function loadEvidence(row: Row) {
 async function edit(row: Row) {
   clearEvidence()
   selected.value = row
+  decisionPlacePhotos.value = []
   action.value = row.provider === 'support' ? '' : Object.keys(actions.value)[0] ?? ''
   note.value = ''
   days.value = 7
@@ -443,11 +486,19 @@ function cancelDecision(event: Event) {
 }
 
 async function save() {
-  if (!selected.value || working.value || !action.value || readOnlyVerification.value) return
+  if (!selected.value || working.value || !action.value || readOnlyDetail.value) return
   working.value = true
   decisionError.value = ''
   try {
     let path = props.section + '/' + encodeURIComponent(selected.value._id)
+    if (props.section === 'places' && action.value === 'photos') {
+      if (!decisionPlacePhotos.value.length) return
+      await request(path + '/photos', { method: 'POST', body: placeForm({}, decisionPlacePhotos.value) })
+      placeMessage.value = 'Fotos agregadas al lugar.'
+      decisionDialog.value?.close()
+      reload.value++
+      return
+    }
     let body: object
     if (roleAction.value) {
       path += '/role'
@@ -461,7 +512,11 @@ async function save() {
       path += '/status'
       body = { action: action.value, reason: note.value, ...(action.value === 'suspend' ? { days: days.value } : {}) }
     }
-    await request(path, { method: 'PATCH', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
+    if (props.section === 'places' && action.value === 'approved' && decisionPlacePhotos.value.length) {
+      await request(path, { method: 'PATCH', body: placeForm({ status: action.value, reason: note.value }, decisionPlacePhotos.value) })
+    } else {
+      await request(path, { method: 'PATCH', body: JSON.stringify(body), headers: jsonHeaders })
+    }
     if (props.section === 'places' && (action.value === 'removed' || selected.value.status === 'removed')) {
       placeMessage.value = action.value === 'removed' ? 'Lugar retirado del catálogo.' : 'Lugar restaurado en el catálogo.'
     }
@@ -538,6 +593,10 @@ dialog {
 .place-fields legend { margin-bottom: 8px; }
 .place-fields .place-match { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 8px; border: 1px solid var(--rm-border); border-radius: 10px; }
 .place-map { height: min(400px, 55dvh); }
+.place-details { display: grid; gap: 8px; }
+.place-map-preview { width: 100%; height: min(260px, 36dvh); display: block; border: 1px solid var(--rm-border); border-radius: 12px; }
+.place-photo-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.place-photo-list img { display: block; width: 82px; height: 62px; object-fit: cover; border-radius: 8px; }
 .publish { background: var(--rm-accent); color: white; border-color: transparent; }
 dialog::backdrop { background: #14121470; }
 .decision { display: grid; gap: 14px; overflow-wrap:anywhere; }
