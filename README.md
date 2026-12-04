@@ -1,11 +1,13 @@
-# RateM Dating · Documentación del Frontend
+# Rate&Rated (antes RateM Dating) · Documentación del Frontend
 
 Documentación del frontend de **RateM Dating**, una aplicación web de citas con verificación de identidad y reseñas mutuas. Este archivo vive en el repositorio **Documentation** de la organización de GitHub **Rate-M** y se complementa con el archivo `.md` del backend.
+
+> **Cambio de nombre y estado:** el proyecto, antes llamado **RateM Dating**, ahora se llama **Rate&Rated** (<https://rateandrated.com>). Este documento se actualizó el 4 de diciembre de 2026 contra el código de `main`; las secciones 1 a 8 conservan el diseño de la Unidad 1 y las posteriores describen lo implementado.
 
 **Asignatura:** Formulación de Proyectos de Tecnología · **Grado y sección:** 7 B · **Profesor:** Jesús Del Toro Robledo
 **Metodología:** Scrum
 **Equipo:** Nidia Elizabeth Ruiz Barraza · Ángel Gabriel Tovar Campirano · Natalia Cabral Veliz · Mario Antonio Portillo Romero
-**Stack del frontend:** Vue 3 · TypeScript · Vue Router · Pinia · Socket.io-client · Vite
+**Stack del frontend:** Vue 3 · TypeScript · Vue Router · Pinia · Socket.io-client · Leaflet · Vite · Vitest · Playwright
 **Prototipo en Figma:** https://www.figma.com/design/uqQhPFBjJPSIJo5VGT2QFG/Ratem
 
 ## Organización y repositorios
@@ -31,6 +33,12 @@ El proyecto se aloja en la organización de GitHub [Rate-M](https://github.com/R
 9. [Diagramas](#9-diagramas)
 10. [Prototipado](#10-prototipado)
 11. [Guía del frontend](#11-guía-del-frontend)
+12. [Arquitectura del frontend](#12-arquitectura-del-frontend)
+13. [Verificación de identidad manual](#13-verificación-de-identidad-manual-vista-del-usuario-y-de-soporte)
+14. [Seguridad en el frontend](#14-seguridad-en-el-frontend)
+15. [Integración continua y despliegue](#15-integración-continua-y-despliegue)
+16. [Pruebas](#16-pruebas)
+17. [Estado del MVP](#17-estado-del-mvp-4-de-diciembre-de-2026)
 
 ---
 
@@ -66,7 +74,7 @@ Cada objetivo corresponde a una épica del Product Backlog y se cumple cuando to
 | 3 | Match solo cuando existe interés mutuo |
 | 4 | Mensajería en tiempo real (WebSockets) entre usuarios con match |
 | 5 | Racha de días consecutivos con mensajes, que desbloquea la invitación a cita |
-| 6 | Mapa de lugares para citas con Google Places y lugares de la comunidad moderados |
+| 6 | Mapa de lugares para citas con Google Places (consultado por el backend) y lugares de la comunidad moderados |
 | 7 | Invitación y confirmación de cita por geolocalización, con alternativa manual |
 | 8 | Reseñas mutuas, publicadas solo cuando ambas partes califican |
 | 9 | Moderación de contenido (diccionario, IA y cola de revisión) |
@@ -160,7 +168,7 @@ Scrum organiza el desarrollo en sprints de 2 semanas que entregan un incremento 
 |---|---|---|
 | RNF-01 | Seguridad | Contraseñas con bcrypt (factor 10 o mayor) y sesión JWT con expiración de 24 h |
 | RNF-02 | Seguridad | HTTPS y límite de 5 intentos por minuto por IP en autenticación (el sexto responde 429) |
-| RNF-03 | Privacidad | No se almacenan imágenes del documento ni de la selfie, solo la decisión registrada por Soporte |
+| RNF-03 | Privacidad | Las fotos del documento y de la selfie se guardan solo de forma temporal para la revisión de Soporte y se eliminan automáticamente; después solo permanece el veredicto |
 | RNF-04 | Privacidad | La ubicación solo se solicita dentro de la ventana de la cita y no se guarda historial |
 | RNF-05 | Legal | Cumplimiento de la LFPDPPP: aviso, consentimientos separados y revocables, derechos ARCO |
 | RNF-06 | Rendimiento | API con respuesta menor a 500 ms (percentil 95) con 50 usuarios concurrentes |
@@ -211,7 +219,7 @@ Los riesgos se evaluaron con una escala de 1 a 5 para probabilidad (P) e impacto
 | ID | Riesgo | P | I | Nivel | Mitigación principal |
 |---|---|---|---|---|---|
 | R-02 | Curva de aprendizaje de las nuevas tecnologías | 4 | 5 | 20 Extremo | Semana de capacitación y spike antes del Sprint 1; plantilla base del proyecto |
-| R-12 | Proveedor de verificación inaccesible por costo | 4 | 5 | 20 Extremo | Sandbox del proveedor; servicio intercambiable; plan B de verificación manual |
+| R-12 | Proveedor de verificación inaccesible por costo | 4 | 5 | 20 Extremo | **Mitigado:** se eliminó la dependencia; la verificación es manual desde el panel de Soporte |
 | R-14 | Falla o imposibilidad de probar la geolocalización | 4 | 4 | 16 Extremo | Radio y ventana configurables; pruebas simuladas y con 2 teléfonos; confirmación manual |
 | R-18 | Subestimación del esfuerzo de las historias | 4 | 4 | 16 Extremo | Medir la velocidad real desde el Sprint 1; proteger el MVP |
 | R-16 | Incumplimiento de la LFPDPPP por falta de asesoría | 3 | 5 | 15 Alto | Aviso basado en el texto vigente y revisión docente; consentimientos separados |
@@ -258,13 +266,14 @@ El viernes 20 de noviembre de 2026 es feriado (Revolución Mexicana), por lo que
 
 ### 6.1 Estructura del sitio
 
-La aplicación es una SPA construida con Vue 3 y Vue Router que consume la API REST del backend y un canal de WebSockets para el chat. Las rutas privadas requieren sesión y verificación aprobada, y las de moderación requieren el rol de moderador.
+La aplicación es una SPA construida con Vue 3 y Vue Router que consume la API REST del backend y un canal de WebSockets para el chat. Las rutas privadas requieren sesión y verificación aprobada, y el panel de Soporte requiere el rol de moderador o administrador. Esta tabla muestra las rutas implementadas; el mapa completo está en la sección 12.2.
 
 | Zona | Rutas |
 |---|---|
-| Pública | `/`, `/registro`, `/login`, `/recuperar`, `/legal/privacidad`, `/legal/terminos` |
-| Privada (usuario verificado) | `/verificacion`, `/descubrir`, `/perfil`, `/perfil/editar`, `/usuarios/:id`, `/matches`, `/chat/:matchId`, `/lugares`, `/citas`, `/citas/:id`, `/citas/:id/resena`, `/configuracion` |
-| Moderación | `/moderacion/resenas`, `/moderacion/lugares` |
+| Pública | `/`, `/registro`, `/login`, `/recuperar`, `/cambiar-contrasena/:token`, `/confirmar-correo`, `/confirmar-correo/:token` (el aviso de privacidad y los términos se abren en ventanas desde el registro) |
+| Privada (usuario verificado) | `/descubrir`, `/perfil`, `/perfil/crear`, `/perfil/fotos`, `/perfil/editar`, `/perfiles/:id`, `/ajustes`, `/notificaciones`, `/chats`, `/chat/:id`, `/lugares`, `/cita/nueva`, `/citas`, `/cita/:id/verificar`, `/cita/:id/calificar` |
+| Sesión (identidad pendiente) | `/verificacion` |
+| Soporte | `/soporte/reportes`, `/activar-soporte` |
 
 **Flujo de navegación principal:** Inicio → Registro → Verificación → Mi perfil → Descubrir → Match → Chat (racha) → Invitar a cita (mapa) → Cita confirmada → Reseña → Perfil público actualizado.
 
@@ -275,11 +284,12 @@ La aplicación es una SPA construida con Vue 3 y Vue Router que consume la API R
 | Vue 3 + TypeScript + Pinia | Frontend | Experiencia previa del equipo con Vue (reduce el riesgo R-02); componentes reutilizables y tipado. Pinia gestiona la sesión y el estado del chat |
 | Vue Router | Rutas y guardas | Protege las vistas según sesión, verificación y rol |
 | Socket.io-client | Chat | Reconexión automática y salas por match; cumple la entrega en menos de 1 s |
-| Google Maps JavaScript API | Mapa de lugares | Visualización de lugares por categoría |
+| Leaflet + OpenStreetMap | Mapa de lugares | Visualización de lugares por categoría y marcador ajustable; sin llave ni costo. Google Places se consulta desde el backend |
 | Geolocation API del navegador | Confirmación de cita | Ubicación solicitada solo dentro de la ventana de la cita |
 | Vite | Compilación | Servidor de desarrollo rápido y compilación optimizada |
-| ESLint | Calidad | Linter sin errores exigido por la Definition of Done |
-| GitHub + Vercel | Repositorio y despliegue | Plan gratuito suficiente; despliegue automático desde `main` |
+| ESLint + oxlint + Prettier | Calidad | Linter sin errores exigido por la Definition of Done |
+| Vitest + Vue Test Utils + Playwright | Pruebas | Pruebas unitarias, de componentes y de extremo a extremo |
+| GitHub Actions + DigitalOcean + Cloudflare | Repositorio, integración y despliegue | CI en cada push y pull request; despliegue por SSH al hacer push a `main`; DNS y certificados en Cloudflare |
 
 ---
 
@@ -293,7 +303,7 @@ La aplicación es una SPA construida con Vue 3 y Vue Router que consume la API R
 
 ### 7.2 Estructura de repositorios
 
-El proyecto se aloja en la organización de GitHub **Rate-M**, con tres repositorios (ver la tabla del inicio). El backend y el frontend están separados porque se despliegan en servicios distintos (Render y Vercel), tienen dependencias y pruebas independientes y reflejan la división de roles (Dev Backend y Dev Frontend). La documentación se mantiene en un repositorio propio. El punto de integración entre el código es el contrato de la API (ruta, parámetros y respuesta), que se define antes de implementar cada historia (mitigación de R-04).
+El proyecto se aloja en la organización de GitHub **Rate-M**, con tres repositorios (ver la tabla del inicio). El backend y el frontend están separados porque se despliegan en servicios distintos (servidores propios en DigitalOcean), tienen dependencias y pruebas independientes y reflejan la división de roles (Dev Backend y Dev Frontend). La documentación se mantiene en un repositorio propio. El punto de integración entre el código es el contrato de la API (ruta, parámetros y respuesta), que se define antes de implementar cada historia (mitigación de R-04).
 
 ### 7.3 Flujo de trabajo
 
@@ -389,7 +399,7 @@ Los tres repositorios de la organización Rate-M son privados durante el desarro
 | Aprobaciones requeridas | 1, la validación del owner del repositorio |
 | Descartar aprobaciones al subir nuevos commits | Sí |
 | Requerir resolución de conversaciones | Sí |
-| Verificaciones automáticas obligatorias | Sí (ESLint, revisión de tipos y compilación) |
+| Verificaciones automáticas obligatorias | Sí (pruebas, revisión de tipos y compilación en la integración continua; ESLint en local) |
 | Requerir rama actualizada antes de combinar | Sí |
 | Push directo | No |
 | Force push y eliminación de la rama | No |
@@ -426,13 +436,15 @@ Thumbs.db
 !.vscode/extensions.json
 ```
 
-**Credenciales y llaves.** Ninguna credencial se sube al repositorio. El repositorio incluye un archivo `.env.example` con los nombres de las variables y sin valores; los valores reales se guardan en el `.env` local de cada integrante (ignorado por Git), en los secretos de GitHub Actions y en las variables de entorno de Vercel.
+**Credenciales y llaves.** Ninguna credencial se sube al repositorio. El repositorio incluye un archivo `.env.example` con los nombres de las variables y sin valores; los valores reales se guardan en el `.env` local de cada integrante (ignorado por Git), en los secretos de GitHub Actions y en el archivo de entorno de compilación.
 
 | Variable | Descripción |
 |---|---|
-| `VITE_API_URL` | URL base de la API REST |
-| `VITE_SOCKET_URL` | URL del servidor de WebSockets del chat |
-| `VITE_GOOGLE_MAPS_API_KEY` | Llave del mapa. Las variables `VITE_` quedan visibles en el navegador, por lo que esta llave se restringe por dominio en la consola de Google |
+| `VITE_API_URL` | URL base de la API REST (por defecto `http://localhost:3000/api`); el chat se conecta al origen de la misma URL |
+| `VITE_USE_MOCKS` | Opcional. Datos simulados sin backend |
+| `VITE_MAP_TILES_URL` | Opcional. Teselas del mapa (por defecto OpenStreetMap) |
+
+Las variables `VITE_` quedan visibles en el navegador, por lo que no contienen secretos. `VITE_SOCKET_URL` y `VITE_GOOGLE_MAPS_API_KEY`, mencionadas en versiones anteriores, ya no se usan.
 
 Si una credencial se publica por error, se revoca y se rota de inmediato, y se limpia el historial cuando es necesario. Dependabot está activo para las alertas de dependencias.
 
@@ -440,8 +452,8 @@ Si una credencial se publica por error, se revoca y se rota de inmediato, y se l
 
 | Evento | Pasos del flujo |
 |---|---|
-| Pull request hacia `main` | Instalar dependencias (`npm ci`), ejecutar ESLint, revisar tipos con `vue-tsc --noEmit` y compilar con `npm run build` |
-| Push a `main` | Despliegue automático al ambiente de pruebas en Vercel |
+| Push o pull request | Node 24: `npm ci`, `npm test` (Vitest) y `npm run build` (revisión de tipos y compilación). No ejecuta ESLint ni E2E |
+| Push a `main` | Despliegue por SSH al servidor de DigitalOcean con reversión automática (sección 15) |
 
 ### 7.5 Evidencias del repositorio
 
@@ -454,7 +466,7 @@ Si una credencial se publica por error, se revoca y se rota de inmediato, y se l
 | Etiquetas de versión | Una versión por sprint (`v0.1.0` a `v1.0.0`) | Releases y Tags |
 | Tablero de Jira | Seguimiento del Sprint Backlog por tarea y por sprint | Tablero del proyecto en Jira |
 | Contribuciones | Participación de los cuatro integrantes | Insights → Contributors |
-| Verificaciones automáticas | ESLint, revisión de tipos y compilación en cada pull request | Pestaña Actions |
+| Verificaciones automáticas | Pruebas, revisión de tipos y compilación en cada push y pull request | Pestaña Actions |
 
 ---
 
@@ -579,13 +591,13 @@ El paquete reúne **29 diagramas UML** del diseño del sistema, elaborados a par
 |---|---|---|
 | Casos de uso | 11 | Acceso y autenticación (RF-01); verificación de identidad (RF-02); gestión de perfiles (RF-03); descubrimiento y match (RF-04); mensajería (RF-05); rachas de conversación (RF-06); mapa y lugares (RF-07); invitaciones y citas (RF-08); reseñas mutuas (RF-09); moderación de contenido (RF-10); privacidad y derechos (RF-11) |
 | Actividades | 5 | Registro y verificación; match, chat y racha; invitación y confirmación; reseñas y publicación conjunta; moderación y reportes |
-| Clases | 3 | Relaciones entre las 12 colecciones; usuarios, interacciones y mensajería (1/2); citas, reseñas y seguridad (2/2) |
+| Clases | 3 | Relaciones entre las colecciones (17 en la implementación); usuarios, interacciones y mensajería (1/2); citas, reseñas y seguridad (2/2) |
 | Componentes | 1 | Arquitectura lógica: aplicación web Vue 3, API Express, Socket.io, reglas de negocio, MongoDB y servicios externos |
-| Despliegue | 1 | Navegador, hosting del frontend y del backend, MongoDB y servicios externos; concretado en Render y Vercel |
+| Despliegue | 1 | Navegador, hosting del frontend y del backend, MongoDB y servicios externos; concretado en DigitalOcean, con Cloudflare y MongoDB Atlas (el diagrama del diseño original debe actualizarse) |
 | Estados | 3 | Verificación de identidad; invitación y cita; ciclo de vida de la reseña |
 | Secuencia | 5 | Registro y verificación; descubrimiento, match y chat; racha diaria sin doble cómputo; invitación y confirmación de cita; reseñas mutuas y correcciones |
 
-El modelo de datos se documenta en el diccionario de datos del archivo `.md` del backend.
+El modelo de datos (17 colecciones) se documenta en el diccionario de datos del archivo `.md` del backend.
 
 ---
 
@@ -614,7 +626,7 @@ El flujo principal que recorre un usuario nuevo coincide con el flujo que valida
 
 | Camino alterno | Disparador | Pantalla de destino |
 |---|---|---|
-| Verificación rechazada | El proveedor rechaza el documento o detecta un menor de edad | Verificación, con el motivo y las opciones para reintentar o contactar al moderador |
+| Verificación rechazada | Soporte rechaza el documento o la selfie, o detecta un menor de edad | Verificación, con el motivo y las opciones para reintentar o contactar al moderador |
 | Racha no cumplida | No se alcanzó el umbral de 3 a 5 días | Chat, con el botón “Invitar a cita” deshabilitado y los días que faltan |
 | Racha perdida | Transcurre un día sin mensajes de ambos | Chat, con el aviso de racha reiniciada |
 | Falla del GPS | La confirmación automática no se completa | Detalle de la cita, con la opción de confirmación manual por ambos |
@@ -628,7 +640,7 @@ El flujo principal que recorre un usuario nuevo coincide con el flujo que valida
 |---|---|---|---|
 | Inicio | Encabezado, bloque principal, tres beneficios y pie de página | Propuesta de valor en una frase, botones Registrarme e Iniciar sesión | Visitante sin sesión |
 | Registro y login | Tarjeta centrada con un solo formulario | Campos con etiqueta, reglas de contraseña, casilla de aceptación legal | Error de validación, cargando, éxito |
-| Verificación | Pasos numerados en una columna y estado al final | Instrucciones para fotografiar la identificación y la selfie, aviso de que no se guardan las imágenes | Pendiente, aprobada, rechazada |
+| Verificación | Pasos numerados en una columna y estado al final | Instrucciones para fotografiar la identificación y la selfie, aviso de que las fotos se guardan solo de forma temporal para la revisión de Soporte | Pendiente, aprobada, rechazada |
 | Mi perfil y edición | Galería de fotos arriba y secciones de datos debajo | Carga de fotos, biografía con contador de 500 caracteres, preferencias de búsqueda | Vacío, edición, guardado |
 | Descubrir | Una tarjeta de perfil a pantalla completa con acciones fijas abajo | Fotos, datos, insignia de verificación, calificación, botones “me gusta” y “pasar” | Sin más perfiles, cargando |
 | Matches y chat | Lista de conversaciones; en tableta y escritorio, lista y chat lado a lado | Racha por conversación, mensajes, indicador de leído y botón “Invitar a cita” | Sin matches, racha cumplida o no, desconectado |
@@ -643,7 +655,7 @@ El flujo principal que recorre un usuario nuevo coincide con el flujo que valida
 | Principio | Cómo se aplica en el prototipo |
 |---|---|
 | Claridad en los errores | Cada mensaje explica qué pasó y cómo corregirlo, sin términos técnicos |
-| Transparencia en el uso de datos | Las pantallas de verificación y de citas explican por qué se pide la información, que no se guardan las imágenes y que la ubicación solo se solicita durante la cita |
+| Transparencia en el uso de datos | Las pantallas de verificación y de citas explican por qué se pide la información, que las fotos se eliminan automáticamente y que la ubicación solo se solicita durante la cita |
 | Motivar sin presionar | La racha se presenta como progreso (“Racha: X de Y días”), sin lenguaje que apure al usuario a tener una cita |
 | Retroalimentación inmediata | Todas las acciones muestran un estado de carga, éxito o error |
 | Estados vacíos útiles | Cuando no hay contenido, la pantalla explica el siguiente paso en lugar de quedar en blanco |
@@ -660,11 +672,9 @@ El flujo principal que recorre un usuario nuevo coincide con el flujo que valida
 
 ## 11. Guía del frontend
 
-Todavía no se ha escrito código de la interfaz; esta guía aplica una vez creado el proyecto base en el repositorio `Frontend` y se confirma conforme se implementan las vistas en cada sprint.
-
 ### 11.1 Requisitos
 
-Node.js 20 o superior, npm y el backend en ejecución (ver el archivo `.md` del backend).
+Node.js 22.18 o superior (22) o 24.12 o superior (la integración continua usa Node 24), npm y el backend en ejecución (ver el archivo `.md` del backend). Opcional: `VITE_USE_MOCKS=true` permite trabajar sin backend con datos simulados.
 
 ### 11.2 Instalación y ejecución
 
@@ -672,43 +682,170 @@ Node.js 20 o superior, npm y el backend en ejecución (ver el archivo `.md` del 
 git clone https://github.com/Rate-M/Frontend.git
 cd Frontend
 npm ci
-cp .env.example .env     # completar los valores
-npm run dev
+cp .env.example .env     # VITE_API_URL=http://localhost:3000/api
+npm run dev              # http://localhost:5173
 ```
 
 | Script | Descripción |
 |---|---|
-| `npm run dev` | Servidor de desarrollo con recarga en caliente |
-| `npm run build` | Compilación de producción (incluye la revisión de tipos) |
+| `npm run dev` | Servidor de desarrollo con recarga en caliente (Vite) |
+| `npm run build` | Revisión de tipos (`vue-tsc --build`) y compilación de producción en `dist/` |
 | `npm run preview` | Vista previa de la compilación |
-| `npm run lint` | Análisis con ESLint |
-| `npm run type-check` | Revisión de tipos con `vue-tsc --noEmit` |
+| `npm run lint` | oxlint y ESLint con corrección automática |
+| `npm run format` | Prettier sobre `src/` |
+| `npm test` | Pruebas unitarias con Vitest |
+| `npm run test:e2e` | Escenarios de extremo a extremo con Playwright (`e2e/ratem.pw.ts`) |
 
-### 11.3 Despliegue
+### 11.3 Variables de entorno
 
-El ambiente de pruebas se despliega automáticamente en Vercel al hacer push a `main`. Las variables `VITE_API_URL`, `VITE_SOCKET_URL` y `VITE_GOOGLE_MAPS_API_KEY` se configuran en el panel del proyecto.
+| Variable | Descripción |
+|---|---|
+| `VITE_API_URL` | URL base de la API REST. Por defecto `http://localhost:3000/api`. El chat en tiempo real se conecta al origen de esta misma URL |
+| `VITE_USE_MOCKS` | Opcional. Con `true` usa datos simulados en lugar del backend |
+| `VITE_MAP_TILES_URL` | Opcional. Plantilla de teselas del mapa; por defecto OpenStreetMap |
+
+Las variables `VITE_` quedan visibles en el navegador: no se guardan secretos en ellas. **El frontend no usa llaves de Google**; la consulta a Google Places la hace el backend con `GOOGLE_PLACES_API_KEY`.
+
+### 11.4 Despliegue
+
+Ver la sección 15. En resumen: al hacer push a `main` y aprobar las pruebas y la compilación, GitHub Actions envía `dist/` por SSH al servidor de DigitalOcean, donde el script de despliegue instala los archivos y verifica la aplicación. El sitio se publica en <https://rateandrated.com> detrás de Cloudflare.
 
 ---
 
+## 12. Arquitectura del frontend
+
+SPA con **Vue 3 (Composition API) + TypeScript**, enrutada con Vue Router, con estado en Pinia y compilada con Vite. Consume la API REST del backend con `fetch` y mantiene un canal Socket.io para los mensajes.
+
+### 12.1 Estructura del código
+
+```text
+src/
+├── main.ts, App.vue     arranque de la aplicación
+├── router/              rutas (index.ts) y guardas de sesión e identidad (guards.ts)
+├── stores/              Pinia: auth, verification, chat, dates, notifications
+├── services/            clientes de la API: profiles, discovery, conversations, dateInvitations,
+│                        datePlaces, verification, blocks, moderation
+├── views/               una vista por pantalla (Login, Register, Discover, ChatView, PlacesView…)
+├── components/          AppButton, BaseInput, AuthLayout, LegalModal… y por dominio:
+│   ├── chat/            ConversationItem, StreakBanner, UnmatchModal
+│   ├── dates/           DateCard, DateCheckin, ManualConfirm, DateReview, StarRating, AttendanceSection
+│   ├── discover/        ProfileCard, MatchModal, ProfileReviews
+│   ├── places/          PlacesMap (Leaflet), PlaceCard, PlacePinEditor, PlacePhotoPicker
+│   ├── profile/         ProfileForm, PhotoUploader, ProfilePhotoStories
+│   ├── verification/    CameraCapture
+│   ├── notifications/   NotificationBell
+│   └── layout/          AppSidebar, SidebarLayout
+├── composables/         useStreakThreshold
+├── types/               tipos de dominio (chat, dates, discover, places, profile, verification)
+├── utils/               fechas, tiempo de chat, filtro de lenguaje de reseñas y utilidades
+├── legal/               aviso de privacidad y términos versionados
+└── __tests__/           23 archivos de pruebas con Vitest
+e2e/                     escenarios Playwright
+```
+
+### 12.2 Mapa de rutas
+
+| Ruta | Vista | Acceso |
+|---|---|---|
+| `/`, `/login`, `/registro`, `/recuperar`, `/cambiar-contrasena/:token`, `/confirmar-correo`, `/confirmar-correo/:token` | Landing, acceso, registro y recuperación | Pública |
+| `/verificacion` | Solicitud y estado de la verificación de identidad | Sesión |
+| `/perfil/crear`, `/perfil/fotos`, `/perfil`, `/perfil/editar`, `/perfiles/:id`, `/ajustes` | Perfil propio, perfil público, privacidad, autenticador y bloqueos | Sesión con identidad aprobada |
+| `/descubrir`, `/notificaciones`, `/chats`, `/chat/:id` | Descubrimiento, avisos, conversaciones y chat con racha | Sesión con identidad aprobada |
+| `/lugares`, `/cita/nueva`, `/citas`, `/cita/:id/verificar`, `/cita/:id/calificar` | Lugares, invitación, citas, asistencia y reseña | Sesión con identidad aprobada |
+| `/soporte/reportes` | Panel de Soporte: reportes, verificaciones de identidad, lugares y cuentas | Rol moderador o administrador |
+| `/activar-soporte` | Alta de una cuenta de Soporte con enlace de invitación | Enlace de un solo uso |
+
+**Guardas** (`router/guards.ts`): sin sesión se redirige a `/login`; con sesión pero sin identidad aprobada se redirige a `/verificacion`; un `401` cierra la sesión. El backend repite todas las comprobaciones: la guarda es solo experiencia de usuario.
+
+### 12.3 Estado y comunicación
+
+| Pieza | Responsabilidad |
+|---|---|
+| `stores/auth` | Token JWT, sesión, cierre de sesión y flujo de MFA |
+| `stores/verification` | Estado de la identidad (`pending`, `approved`, `rejected`) |
+| `stores/chat`, `stores/dates`, `stores/notifications` | Conversaciones, citas y avisos |
+| `services/*` | Llamadas a la API con la cabecera `Authorization: Bearer` |
+| Socket.io (`ChatView`) | Conexión al origen de `VITE_API_URL` con `auth: { token }`; evento `message:new` para mensajes recibidos |
+
+### 12.4 Mapa de lugares
+
+El mapa usa **Leaflet** con teselas de OpenStreetMap (sustituye a la Google Maps JavaScript API prevista en el diseño). Los lugares de Google Places se consultan **a través del backend**, que usa su llave `GOOGLE_PLACES_API_KEY` y guarda en caché los resultados 30 días. Soporte puede publicar lugares de la comunidad con fotos y un marcador ajustable (`PlacePinEditor`).
+
+---
+
+## 13. Verificación de identidad manual (vista del usuario y de Soporte)
+
+Ya no existe un proveedor externo: la verificación se revisa a mano.
+
+| Paso | Pantalla | Qué ocurre |
+|---|---|---|
+| 1 | `/verificacion` | Acepta la autorización (consentimiento biométrico) y pulsa **Solicitar verificación** |
+| 2 | `/verificacion` | Elige INE, pasaporte o licencia, captura o sube **frente, reverso (si aplica) y selfie** con `CameraCapture` y revisa las fotos antes de enviarlas |
+| 3 | `/soporte/reportes` → Verificaciones | Un moderador o administrador revisa las fotos, comprueba identidad, vigencia y mayoría de edad, y registra la aprobación o el rechazo con el motivo |
+| 4 | `/verificacion` | La persona consulta el estado con **Consultar mi verificación**. Si fue rechazada, ve el motivo y puede volver a solicitar |
+
+Las fotos se guardan temporalmente en el backend y se eliminan solas (ver el archivo del backend, sección 12). Las rutas privadas permanecen bloqueadas hasta la aprobación.
+
+---
+
+## 14. Seguridad en el frontend
+
+| Tema | Medida |
+|---|---|
+| Sesión | JWT en la cabecera `Authorization`; un `401` cierra la sesión local |
+| Segundo factor | Ajustes → Autenticador: configuración con código QR (`qrcode`), activación, desactivación y códigos de recuperación; el login con MFA pide el código en un segundo paso |
+| XSS | Vue escapa el contenido por defecto; no se usa `v-html` con datos de usuarios |
+| Secretos | Ninguno en el bundle: las variables `VITE_` son públicas |
+| Privacidad | Aviso y términos versionados; consentimientos de ubicación revocables desde `/ajustes`; la ubicación del check-in solo se pide dentro de la ventana de la cita |
+| Filtro de lenguaje | `utils/reviews.ts` normaliza acentos, sustituciones y repeticiones para avisar antes de enviar una reseña (el backend aplica la validación definitiva) |
+| Control de acceso | Las guardas mejoran la experiencia; la autorización real vive en el backend |
+
+---
+
+## 15. Integración continua y despliegue
+
+Flujo `.github/workflows/ci.yml` del repositorio `Frontend`:
+
+| Evento | Pasos |
+|---|---|
+| Push, pull request o ejecución manual | Node 24, `npm ci`, `npm test` (Vitest) y `npm run build` (tipos y compilación) |
+| Push a `main` (tras las pruebas) | Empaqueta `dist/` y lo envía por SSH al servidor (`DEPLOY_HOST`, `DEPLOY_HOST_KEY` y el secreto `DEPLOY_KEY`) con el comando `deploy <sha>`. El script `scripts/deploy/deploy-production.sh` instala primero los recursos y después `index.html`, verifica el resultado y **revierte automáticamente** si falla |
+
+La integración continua **no ejecuta ESLint ni las pruebas E2E**; se ejecutan en local con `npm run lint` y `npm run test:e2e`. Producción: <https://rateandrated.com> (DigitalOcean con DNS y certificados de Cloudflare). Detalle completo en `Operacion-y-despliegue.md`.
+
+---
+
+## 16. Pruebas
+
+El plan, los casos y el registro de defectos están en `Testing/`.
+
+| Tipo | Herramienta | Cobertura |
+|---|---|---|
+| Unitarias y de componentes | Vitest + Vue Test Utils + jsdom (23 archivos) | Racha, descubrimiento, conversaciones y mensajes, invitaciones, respuesta a invitaciones, asistencia por GPS, confirmación manual, reseñas, perfil público, verificación, panel de Soporte, notificaciones, zonas horarias y lenguaje de reseñas |
+| Extremo a extremo | Playwright (`e2e/ratem.pw.ts`) | 4 escenarios: Soporte aprueba una solicitud de identidad; dos personas registran asistencia GPS y publican reseñas; búsqueda y elección de un lugar lejano; Soporte publica un lugar con fotos |
+
+**Resultado del 4 de diciembre de 2026 (`98c8fe1`):** 252 pruebas aprobadas y 4 pendientes (`todo`). **Pendiente:** E2E de registro, login, recuperación de contraseña y protección de rutas; MFA sin probar aún en producción.
+
+---
+
+## 17. Estado del MVP (4 de diciembre de 2026)
+
+| Flujo del MVP | Estado en el frontend |
+|---|---|
+| Registro, consentimientos, confirmación de correo, login y recuperación | Completo, con autenticador opcional |
+| Verificación de identidad | Completo (revisión manual por Soporte) |
+| Perfil, fotos y ubicación | Completo, con la pantalla «¡Tu perfil está listo!» |
+| Descubrimiento con filtros y match | Completo |
+| Chat con racha | Completo |
+| Lugares e invitación a cita (con «proponer otra hora») | Completo |
+| Asistencia por GPS o manual, y reseñas dentro del chat y de la cita | Completo |
+| Panel de Soporte | Reportes, verificaciones, lugares y cuentas |
+| Pendiente | Pruebas E2E de autenticación y rutas protegidas; lista de sesiones por dispositivo; capturas del manual y diagramas finales |
+
+---
 ## Referencias
 
 - The Competitive Intelligence Unit (2026). Uso de aplicaciones de citas en México.
 - Norton (2025). Ciberdelincuencia en aplicaciones de citas en México.
 - Sumsub, citado en El CEO (2026). Fraudes en aplicaciones de citas en México.
 - GBG (s. f.). Estudio sobre verificación de identidad en aplicaciones de citas (Reino Unido).
-
-## Pruebas locales
-
-Usa Node.js 24. Instala dependencias con `npm ci` y copia `.env.example` a `.env` para configurar la API local.
-
-- `npm test` ejecuta Vitest.
-- `npm run build` comprueba tipos y compila.
-- `npm run test:e2e` ejecuta Playwright contra el backend real y MongoDB efímero. Coloca `ratem-backend` junto a este repositorio y ejecuta `npm ci` en ambos. Instala Chromium con `npx playwright install chromium` o usa Chrome local con `RATEM_E2E_BROWSER=chrome npm run test:e2e`.
-
-El entorno de Playwright crea las cuentas `solicitud@example.test`, `soporte@example.test`, `cita-a@example.test` y `cita-b@example.test` con la contraseña `Pruebas-RateM-2026!`. Estas cuentas existen solo en la base efímera de pruebas. El reporte HTML queda en `playwright-report/` y las capturas en `test-results/`.
-
-La verificación de identidad se solicita desde la app. Soporte coordina la revisión y registra la decisión en **Soporte → Verificaciones**.
-
-### Mapa y catálogo de lugares
-
-La pantalla **Lugares** consulta el catálogo comunitario de la API y muestra el sitio seleccionado en OpenStreetMap, con atribución integrada. Para consultar lugares cercanos, comparte tu ubicación desde **Descubrimiento**. Para añadir un lugar, usa **Proponer un lugar**, escribe la dirección con ciudad, confirma el punto encontrado y envíalo a Soporte. Una vez aprobado, puedes usarlo al invitar a una cita y verificar la asistencia por GPS. En **Nueva cita** también puedes escribir el lugar y confirmar la asistencia manualmente.
