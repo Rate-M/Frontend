@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LandingPage from '../views/LandingPage.vue'
+import ActivateSupportView from '../views/ActivateSupportView.vue'
 import Login from '../views/Login.vue'
 import Register from '../views/Register.vue'
 import ForgotPassword from '../views/ForgotPassword.vue'
@@ -29,6 +30,7 @@ import ReviewView from '../views/ReviewView.vue'
 const routes = [
   { path: '/', name: 'Landing', component: LandingPage },
   { path: '/soporte/reportes', name: 'SupportReports', component: SupportReportsView },
+  { path: '/activar-soporte', name: 'ActivateSupport', component: ActivateSupportView },
   { path: '/login', name: 'Login', component: Login },
   { path: '/registro', name: 'Register', component: Register },
   { path: '/recuperar', name: 'ForgotPassword', component: ForgotPassword },
