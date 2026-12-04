@@ -635,8 +635,8 @@ onBeforeUnmount(() => {
   .discover-shell { max-width: 540px; gap: 10px; }
   .topbar { min-height: 62px; border-bottom: 1px solid var(--rm-border); }
   .top-actions { gap: 2px; }
-  .top-actions a:not(.top-bell) { display: none; }
-  .top-actions .icon-btn, .top-actions .top-bell { border-color: transparent; }
+  .top-actions a { display: none; }
+  .top-actions .icon-btn { border-color: transparent; }
   .counter { font-size: 11px; }
   .actions {
     position: sticky;

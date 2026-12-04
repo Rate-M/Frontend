@@ -5,6 +5,7 @@
         <RouterLink to="/descubrir" class="mobile-logo" aria-label="Rate&amp;Rated · Descubrir">
           <img :src="logo" alt="Rate&amp;Rated Dating" />
         </RouterLink>
+        <NotificationBell class="mobile-bell" />
         <button type="button" class="sidebar-toggle" :aria-expanded="!collapsed"
           aria-controls="ratem-sidebar" :aria-label="toggleLabel" :title="toggleLabel" @click="toggle">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -23,11 +24,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import NotificationBell from '../notifications/NotificationBell.vue'
+import { useNotificationsStore } from '../../stores/notifications'
 import AppSidebar from './AppSidebar.vue'
 import logo from '../../assets/Logo Rate&Rated Dating con Corazones copy.png'
 
 defineProps<{ name?: string }>()
+
+const notifications = useNotificationsStore()
+let refreshTimer: ReturnType<typeof setInterval> | undefined
+
+function refreshNotifications() {
+  if (!document.hidden && !notifications.loading) void notifications.refresh()
+}
+
+onMounted(() => {
+  refreshNotifications()
+  refreshTimer = setInterval(refreshNotifications, 30_000)
+})
+onUnmounted(() => clearInterval(refreshTimer))
 
 const preferenceKey = 'ratem.sidebarCollapsed'
 const collapsed = ref(localStorage.getItem(preferenceKey) === 'true')
@@ -41,7 +57,7 @@ function toggle() {
 
 <style scoped>
 .sidebar-content { min-width: 0; }
-.sidebar-header, .sidebar-nav, .mobile-logo { display: none; }
+.sidebar-header, .sidebar-nav, .mobile-logo, .mobile-bell { display: none; }
 .sidebar-header { background: var(--rm-surface-muted); border-right: 1px solid #ece4e2; }
 .sidebar-toggle {
   display: grid;
@@ -98,6 +114,7 @@ function toggle() {
     border-right: 0;
     border-bottom: 1px solid var(--rm-border);
   }
+  .mobile-bell { display: flex; margin-inline-start: auto; margin-inline-end: 8px; flex-shrink: 0; }
   .mobile-logo { display: block; position: relative; overflow: hidden; width: 126px; height: 44px; flex-shrink: 0; }
   .mobile-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .sidebar-toggle { width: 44px; height: 44px; }
