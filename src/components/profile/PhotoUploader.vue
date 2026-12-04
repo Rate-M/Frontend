@@ -39,7 +39,7 @@
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
           <path d="M12 5v14M5 12h14" />
         </svg>
-        <span>Agregar fotos</span>
+        <span>{{ managing || props.modelValue.length ? 'Agregar fotos' : 'Seleccionar fotos' }}</span>
       </button>
 
       <div v-for="n in managing ? 0 : emptySlots" :key="`empty-${n}`" class="photo-slot empty" aria-hidden="true"></div>
@@ -58,7 +58,7 @@
       @change="onFiles"
     />
 
-    <small class="hint">
+    <small class="hint" role="status">
       {{ props.modelValue.length }} de {{ LIMITS.maxPhotos }} fotos · JPG o PNG · máx. {{ LIMITS.maxPhotoMB }} MB
     </small>
     <span v-if="localError || props.error" class="field-error" role="alert">
