@@ -104,6 +104,11 @@
         <article v-if="selected" class="preview-card">
           <h2>{{ selected.name }}</h2>
           <p v-if="selected.address">{{ selected.address }}</p>
+          <div v-if="'photos' in selected && selected.photos.length" class="place-photos" aria-label="Fotos del lugar">
+            <a v-for="(photo, index) in selected.photos" :key="photo" :href="photo" target="_blank" rel="noopener">
+              <img :src="photo" :alt="'Foto ' + (index + 1) + ' de ' + selected.name" loading="lazy" />
+            </a>
+          </div>
           <div class="actions">
             <router-link class="chip" :to="{ path: '/cita/nueva', query: { lugar: selected.id, categoria: selected.category } }">
               Invitar aquí
@@ -126,7 +131,7 @@ import CategoryIcon from '../components/places/CategoryIcon.vue'
 import { places, categoryLabels } from '../types/places'
 import type { PlaceCategory } from '../types/places'
 import { useAuthStore } from '../stores/auth'
-import { loadDatePlaceArea, loadPlaceCatalog, openStreetMapLink, proposeDatePlace, searchPlaceAddress, type AddressMatch, type DatePlace } from '../services/datePlaces'
+import { loadDatePlaceArea, loadPlaceCatalog, openStreetMapLink, placeMapEmbed, proposeDatePlace, searchPlaceAddress, type AddressMatch, type DatePlace } from '../services/datePlaces'
 
 const PlacePinEditor = defineAsyncComponent(() => import('../components/places/PlacePinEditor.vue'))
 
@@ -235,13 +240,7 @@ const mapUrl = computed(() => {
   if (!center) return null
   const longitude = marker ? center[0] : Math.round(center[0] * 100) / 100
   const latitude = marker ? center[1] : Math.round(center[1] * 100) / 100
-  const params = new URLSearchParams({
-    bbox: [Math.max(-180, longitude - 0.008), Math.max(-90, latitude - 0.006),
-      Math.min(180, longitude + 0.008), Math.min(90, latitude + 0.006)].join(','),
-    layer: 'mapnik',
-  })
-  if (marker) params.set('marker', [latitude, longitude].join(','))
-  return `https://www.openstreetmap.org/export/embed.html?${params}`
+  return placeMapEmbed([longitude, latitude], !!marker)
 })
 
 const proposal = reactive({
@@ -517,6 +516,8 @@ h1 {
 .preview-card p { margin: 4px 0 0; color: var(--rm-text-secondary); font-size: 14px; }
 .preview-status { font-size: 14px; color: var(--rm-text-secondary); }
 .actions { margin-top: 12px; }
+.place-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.place-photos img { display: block; width: 82px; height: 62px; border-radius: 8px; object-fit: cover; }
 
 @media (max-width: 900px) {
   .places-page { grid-template-columns: minmax(0, 1fr); min-height: auto; }

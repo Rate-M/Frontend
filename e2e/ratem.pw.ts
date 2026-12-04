@@ -172,3 +172,40 @@ test('el catálogo permite buscar un lugar lejano y elegirlo para una cita', asy
   await page.getByRole('link', { name: 'Invitar aquí' }).click()
   await expect(page.getByRole('button', { name: /Mirador lejano/ })).toBeVisible()
 })
+
+test('Soporte comprueba el marcador y publica un lugar con fotos', async ({ page, browser }) => {
+  await page.route('https://www.openstreetmap.org/**', (route) => route.abort())
+  await signIn(page, 'soporte')
+  await page.getByRole('button', { name: 'Lugares', exact: true }).click()
+  const existing = page.getByRole('listitem').filter({ hasText: 'Mirador lejano' })
+  await existing.getByRole('button', { name: 'Abrir acciones' }).click()
+  await expect(page.getByTitle('Mapa del lugar en revisión')).toHaveAttribute('src', /marker=25.68%2C-100.31/)
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar', exact: true }).click()
+
+  await page.route('**/api/moderation/places/address-search', (route) => route.fulfill({
+    json: { results: [{ label: 'Avenida de prueba, Torreón', latitude: 25.54, longitude: -103.44 }] },
+  }))
+  await page.getByRole('button', { name: 'Agregar lugar' }).click()
+  const form = page.getByRole('dialog', { name: 'Agregar lugar al catálogo' })
+  await form.getByLabel('Nombre', { exact: true }).fill('Lugar con foto de prueba')
+  await form.getByLabel('Dirección', { exact: true }).fill('Avenida de prueba, Torreón')
+  await form.getByRole('button', { name: 'Buscar dirección' }).click()
+  await expect(form.getByTitle('Mapa de la ubicación que se va a publicar')).toHaveAttribute('src', /marker=25.54%2C-103.44/)
+  await form.getByLabel('Fotos del lugar (opcional)').setInputFiles('src/assets/logo.png')
+  await expect(form.getByRole('img', { name: 'Vista previa de la foto 1' })).toBeVisible()
+  await form.getByRole('button', { name: 'Publicar lugar' }).click()
+  await expect(page.getByText('Lugar con foto de prueba ya está en el catálogo.')).toBeVisible()
+
+  const member = await browser.newPage()
+  try {
+    await member.route('https://www.openstreetmap.org/**', (route) => route.abort())
+    await signIn(member, 'cita-a')
+    await member.goto('/lugares', { waitUntil: 'domcontentloaded' })
+    await member.getByRole('button', { name: /Lugar con foto de prueba/ }).click()
+    const photo = member.getByRole('img', { name: 'Foto 1 de Lugar con foto de prueba' })
+    await expect(photo).toBeVisible()
+    await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  } finally {
+    await member.close()
+  }
+})
