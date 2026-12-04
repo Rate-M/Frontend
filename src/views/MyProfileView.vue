@@ -22,7 +22,12 @@
             </div>
             <RouterLink v-if="!preview" to="/perfil/editar" class="pill">Editar perfil</RouterLink>
           </header>
-          <p v-if="profile.bio" class="bio">{{ profile.bio }}</p>
+          <div v-if="profile.bio || !preview" class="bio">
+            <p v-if="profile.bio">{{ profile.bio }}</p>
+            <button v-if="!preview" type="button" class="bio-action" @click="openBio">
+              {{ profile.bio ? 'Editar descripción' : 'Agregar descripción' }}
+            </button>
+          </div>
           <ul class="interests" aria-label="Intereses">
             <li v-for="interest in profile.interests" :key="interest">{{ interest }}</li>
             <li v-if="!preview" class="add-interest"><RouterLink to="/perfil/editar">+ Agregar interés</RouterLink></li>
@@ -53,7 +58,7 @@
             </button>
             <template v-if="!preview">
               <RouterLink v-for="slot in 6 - profile.photos.length" :key="'slot-' + slot"
-                class="photo-add" to="/perfil/fotos">+ Agregar foto</RouterLink>
+                class="photo-add" to="/perfil/fotos">+ Agregar fotos</RouterLink>
             </template>
           </div>
         </section>
@@ -108,6 +113,23 @@
         </template>
       </template>
 
+      <dialog ref="bioDialog" class="bio-dialog" aria-labelledby="bio-title" @cancel="savingBio && $event.preventDefault()">
+        <form @submit.prevent="submitBio">
+          <h2 id="bio-title">Descripción del perfil</h2>
+          <label for="my-profile-bio">Sobre ti</label>
+          <textarea id="my-profile-bio" v-model="bioDraft" :maxlength="LIMITS.bio" :disabled="savingBio" rows="5" autofocus />
+          <small>{{ bioDraft.length }}/{{ LIMITS.bio }}</small>
+          <p v-if="bioError" class="bio-error" role="alert">{{ bioError }}</p>
+          <div class="bio-actions">
+            <button type="button" class="pill" :disabled="savingBio" @click="bioDialog?.close()">Cancelar</button>
+            <button type="submit" class="pill bio-save" :disabled="savingBio || bioDraft.trim() === profile?.bio">
+              {{ savingBio ? 'Guardando…' : 'Guardar descripción' }}
+            </button>
+          </div>
+        </form>
+      </dialog>
+      <p v-if="bioSaved" role="status" class="visually-hidden">Descripción guardada.</p>
+
       <dialog ref="photoDialog" class="photo-dialog" aria-label="Mis fotos">
         <form method="dialog"><button type="submit" class="pill" autofocus>Cerrar</button></form>
         <img v-if="activePhoto" :src="activePhoto.url" :alt="'Foto ' + (photoIndex + 1)" />
@@ -122,8 +144,9 @@ import { useRouter } from 'vue-router'
 import SidebarLayout from '../components/layout/SidebarLayout.vue'
 import ProfilePhotoStories from '../components/profile/ProfilePhotoStories.vue'
 import userIcon from '../assets/figma/01023.svg'
-import { loadMyProfile, loadPublishedProfileReviews, type PublishedProfileReviews } from '../services/profiles'
+import { loadMyProfile, loadPublishedProfileReviews, saveProfileBio, type PublishedProfileReviews } from '../services/profiles'
 import { useAuthStore } from '../stores/auth'
+import { LIMITS } from '../types/profile'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -148,6 +171,36 @@ async function showPreview() {
     reviewsError.value = 'No pudimos cargar las reseñas.'
   } finally {
     loadingReviews.value = false
+  }
+}
+
+const bioDialog = ref<HTMLDialogElement | null>(null)
+const bioDraft = ref('')
+const savingBio = ref(false)
+const bioError = ref('')
+const bioSaved = ref(false)
+
+function openBio() {
+  bioDraft.value = profile.value?.bio ?? ''
+  bioError.value = ''
+  bioSaved.value = false
+  bioDialog.value?.showModal()
+}
+
+async function submitBio() {
+  if (!auth.token || !profile.value || savingBio.value) return
+  const bio = bioDraft.value.trim()
+  savingBio.value = true
+  bioError.value = ''
+  try {
+    await saveProfileBio(auth.token, bio)
+    profile.value.bio = bio
+    bioSaved.value = true
+    bioDialog.value?.close()
+  } catch (cause) {
+    bioError.value = cause instanceof Error ? cause.message : 'No pudimos guardar tu descripción.'
+  } finally {
+    savingBio.value = false
   }
 }
 
@@ -196,7 +249,19 @@ h1 { font: var(--rm-weight-strong) clamp(28px, 4vw, 40px)/1.12 var(--font-headin
 h2 { font: var(--rm-weight-strong) 22px/1.2 var(--font-body); }
 small, dd, .setting-row p { font-size: 13px; color: var(--rm-text-secondary); }
 .verified { display: inline-block; font-size: 12px; color: #216746; background: var(--rm-success-bg); border-radius: 999px; padding: 3px 8px; }
-.bio { margin-block: 20px 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.bio { display: grid; justify-items: start; gap: 6px; margin-block: 20px 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.bio p { white-space: pre-wrap; }
+.bio-action { border: 0; padding: 6px 0; background: transparent; color: var(--rm-accent-dark); text-decoration: underline; cursor: pointer; }
+.bio-dialog { margin: auto; width: min(460px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 24px; color: var(--rm-text); background: var(--rm-bg); border: 1px solid var(--rm-border); border-radius: 16px; }
+.bio-dialog::backdrop { background: #141214a0; }
+.bio-dialog form { display: grid; gap: 10px; }
+.bio-dialog textarea { width: 100%; padding: 12px; font: inherit; color: inherit; background: var(--rm-bg); border: 1px solid var(--rm-border); border-radius: 10px; resize: vertical; }
+.bio-dialog small { justify-self: end; color: var(--rm-text-muted); }
+.bio-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
+.bio-actions .bio-save { background: var(--rm-text); color: var(--rm-bg); }
+.bio-actions button:disabled { opacity: .55; cursor: default; }
+.bio-error { color: var(--rm-accent-dark); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .interests { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .interests li { padding: 5px 9px; background: var(--rm-btn-secondary); border-radius: 999px; font-size: 12px; overflow-wrap: anywhere; }
 .interests .add-interest { background: transparent; border: 1px dashed var(--rm-border); }

@@ -1,7 +1,7 @@
 <template>
   <main class="photos-editor">
     <h1>Editar fotos</h1>
-    <p class="intro">Elige la foto principal y agrega hasta seis fotos para tu perfil.</p>
+    <p class="intro">Selecciona hasta seis fotos a la vez y elige cuál quieres mostrar primero.</p>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="loading" role="status">Cargando tus fotos…</p>

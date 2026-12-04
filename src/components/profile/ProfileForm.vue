@@ -4,7 +4,7 @@
     <section class="form-section">
       <div class="section-head">
         <h2>Tus fotos</h2>
-        <p>Agrega de 1 a 6 fotos. La principal es la que verán primero.</p>
+        <p>{{ isEdit ? 'La foto principal es la que verán primero.' : 'Selecciona hasta 6 fotos de tu galería a la vez. La principal es la que verán primero.' }}</p>
       </div>
       <PhotoUploader v-if="!isEdit || showMockFields" v-model="form.photos" :error="errors.photos" />
       <RouterLink v-else to="/perfil/fotos">Editar fotos</RouterLink>

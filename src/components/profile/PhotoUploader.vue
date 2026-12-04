@@ -39,11 +39,15 @@
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
           <path d="M12 5v14M5 12h14" />
         </svg>
-        <span>Agregar</span>
+        <span>{{ managing || props.modelValue.length ? 'Agregar fotos' : 'Seleccionar fotos' }}</span>
       </button>
 
       <div v-for="n in managing ? 0 : emptySlots" :key="`empty-${n}`" class="photo-slot empty" aria-hidden="true"></div>
     </div>
+
+    <button v-if="managing && props.modelValue.length" type="button" class="replace-all" @click="openPicker(true)">
+      Reemplazar todas las fotos
+    </button>
 
     <input
       ref="fileInput"
@@ -54,7 +58,7 @@
       @change="onFiles"
     />
 
-    <small class="hint">
+    <small class="hint" role="status">
       {{ props.modelValue.length }} de {{ LIMITS.maxPhotos }} fotos · JPG o PNG · máx. {{ LIMITS.maxPhotoMB }} MB
     </small>
     <span v-if="localError || props.error" class="field-error" role="alert">
@@ -90,13 +94,17 @@ const emptySlots = computed(() => {
 })
 
 const replacementId = ref<string | null>(null)
-function openPicker() {
+let replaceAll = false
+
+function openPicker(replace = false) {
+  replaceAll = replace
   replacementId.value = null
   if (!fileInput.value) return
   fileInput.value.multiple = true
   fileInput.value.click()
 }
 function openReplacement(id: string) {
+  replaceAll = false
   replacementId.value = id
   if (!fileInput.value) return
   fileInput.value.multiple = false
@@ -106,9 +114,17 @@ function openReplacement(id: string) {
 const onFiles = (event: Event) => {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
+  input.value = ''
   localError.value = ''
+  if (!files.length) return
 
-  const next = props.modelValue.map((p) => ({ ...p }))
+  if (replaceAll && (files.length > LIMITS.maxPhotos || files.some((file) => !ALLOWED.includes(file.type) ||
+    file.size > LIMITS.maxPhotoMB * 1024 * 1024))) {
+    localError.value = `Selecciona hasta ${LIMITS.maxPhotos} fotos JPG o PNG de máximo ${LIMITS.maxPhotoMB} MB cada una.`
+    return
+  }
+
+  const next = replaceAll ? [] : props.modelValue.map((p) => ({ ...p }))
   const replacementIndex = next.findIndex((photo) => photo.id === replacementId.value)
   const room = replacementIndex >= 0 ? 1 : LIMITS.maxPhotos - next.length
 
@@ -142,8 +158,12 @@ const onFiles = (event: Event) => {
 
   if (next[0] && !next.some((p) => p.isPrimary)) next[0].isPrimary = true
 
+  if (replaceAll) {
+    props.modelValue.forEach((photo) => {
+      if (photo.file) URL.revokeObjectURL(photo.url)
+    })
+  }
   emit('update:modelValue', next)
-  input.value = ''
   replacementId.value = null
 }
 
@@ -287,6 +307,7 @@ onBeforeUnmount(() => {
 .manage-actions button:hover { color: var(--rm-accent-dark); text-decoration: underline; }
 .manage-actions button:last-child { color: var(--rm-accent-dark); }
 .managing .add { align-self: start; }
+.replace-all { align-self: start; min-height: 40px; border: 0; background: transparent; color: var(--rm-accent-dark); text-decoration: underline; cursor: pointer; }
 @media (max-width: 560px) {
   .managing .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
