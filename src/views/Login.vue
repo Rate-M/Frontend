@@ -36,7 +36,7 @@
       <RouterLink to="/" class="mobile-logo"><img :src="logoUrl" alt="Rate&amp;Rated Dating" /></RouterLink>
 
       <div class="auth-form-card">
-        <form @submit.prevent="handleLogin" class="auth-form" novalidate>
+        <form v-if="!challenge" @submit.prevent="handleLogin" class="auth-form" novalidate>
           <div class="form-header">
             <h1>Bienvenida de vuelta</h1>
             <p>Inicia sesión para ver tus matches y citas.</p>
@@ -99,6 +99,26 @@
             <router-link to="/registro" class="btn-secondary">Crear cuenta</router-link>
           </div>
         </form>
+        <form v-else class="auth-form" @submit.prevent="handleLogin">
+          <div class="form-header">
+            <h1>Verifica tu acceso</h1>
+            <p>{{ recovery ? 'Ingresa uno de tus códigos de recuperación.' : 'Abre Google Authenticator e ingresa el código de Rate&Rated.' }}</p>
+          </div>
+          <p v-if="formError" class="form-alert" role="alert">{{ formError }}</p>
+          <div class="field">
+            <label for="login-code">{{ recovery ? 'Código de recuperación' : 'Código de 6 dígitos' }}</label>
+            <div class="input-wrap">
+              <input id="login-code" ref="codeInput" v-model.trim="code" :inputmode="recovery ? 'text' : 'numeric'"
+                :maxlength="recovery ? 20 : 6" autocomplete="one-time-code" required />
+            </div>
+          </div>
+          <button class="btn-primary" :disabled="loading">Verificar</button>
+          <button type="button" class="btn-secondary" :disabled="loading" @click="switchCode">
+            {{ recovery ? 'Usar Google Authenticator' : 'Usar un código de recuperación' }}
+          </button>
+          <button type="button" class="btn-secondary" :disabled="loading" @click="backToLogin">Volver al inicio de sesión</button>
+        </form>
+
 
       </div>
     </section>
@@ -106,7 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
@@ -135,6 +155,24 @@ const errors = reactive({
 const loading = ref(false)
 const showPassword = ref(false)
 const formError = ref('')
+const challenge = ref('')
+const code = ref('')
+const recovery = ref(false)
+const codeInput = ref<HTMLInputElement>()
+
+function backToLogin() {
+  challenge.value = ''
+  recovery.value = false
+  code.value = ''
+  formError.value = ''
+}
+
+function switchCode() {
+  recovery.value = !recovery.value
+  code.value = ''
+  formError.value = ''
+  codeInput.value?.focus()
+}
 
 const validateEmail = () => {
   if (!form.email.trim()) {
@@ -159,10 +197,17 @@ const validatePassword = () => {
 const handleLogin = async () => {
   if (loading.value) return
   formError.value = ''
-  validateEmail()
-  validatePassword()
-
-  if (errors.email || errors.password) return
+  if (challenge.value) {
+    const format = recovery.value ? /^[a-f0-9]{20}$/i : /^\d{6}$/
+    if (!format.test(code.value)) {
+      formError.value = 'Ingresa un código válido.'
+      return
+    }
+  } else {
+    validateEmail()
+    validatePassword()
+    if (errors.email || errors.password) return
+  }
 
   loading.value = true
 
@@ -171,12 +216,19 @@ const handleLogin = async () => {
     if (useMocks) {
       authStore.login('fake-token', { email, name: 'Usuario', verified: true })
     } else {
-      const response = await fetch(`${apiUrl}/auth/login`, {
+      const response = await fetch(`${apiUrl}/auth/login${challenge.value ? '/totp' : ''}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password: form.password }),
+        body: JSON.stringify(challenge.value ? { challenge: challenge.value, code: code.value } : { email, password: form.password }),
       })
       const data = await response.json()
+      if (response.status === 202 && data.mfaRequired && typeof data.challenge === 'string') {
+        challenge.value = data.challenge
+        form.password = ''
+        await nextTick()
+        codeInput.value?.focus()
+        return
+      }
       if (!response.ok || typeof data.token !== 'string' || !data.user?.id) {
         formError.value = data.message ?? 'No pudimos iniciar tu sesión. Verifica tus datos.'
         return
