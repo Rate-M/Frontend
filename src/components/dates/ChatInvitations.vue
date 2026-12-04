@@ -37,6 +37,7 @@ import { InvitationError, listInvitations, respondToInvitation } from '../../ser
 import type { ChatInvitation, InvitationResponse } from '../../services/dateInvitations'
 
 const props = defineProps<{ matchId: string }>()
+const emit = defineEmits<{ active: [value: boolean] }>()
 const auth = useAuthStore()
 const invitations = ref<ChatInvitation[]>([])
 const error = ref('')
@@ -48,6 +49,12 @@ const labels = { pending: 'Invitación a cita', accepted: 'Cita aceptada', decli
 let controller: AbortController | undefined
 let loading = false
 let writes = 0
+let serverReportsActive = false
+
+function emitActive(serverValue?: boolean) {
+  emit('active', serverValue ?? invitations.value.some((entry) => entry.status === 'pending' ||
+    (entry.status === 'accepted' && Date.parse(entry.startsAt) > Date.now())))
+}
 
 function mapLink(placeId: string) {
   return 'https://www.google.com/maps/search/?api=1&query=Lugar&query_place_id=' + encodeURIComponent(placeId)
@@ -63,6 +70,8 @@ async function refresh() {
     const result = await listInvitations(props.matchId, token, signal)
     if (!signal.aborted && writes === writeCount) {
       invitations.value = result.invitations
+      serverReportsActive = typeof result.hasActiveInvitation === 'boolean'
+      emitActive(result.hasActiveInvitation)
       loadError.value = ''
     }
   } catch {
@@ -102,6 +111,8 @@ async function respond(invitation: ChatInvitation, action: InvitationResponse['a
     if (signal.aborted) return
     invitations.value = invitations.value.map((entry) => entry.id === updated.id ? updated : entry)
     proposalId.value = null
+    changed = serverReportsActive
+    if (!changed) emitActive()
   } catch (cause) {
     if (signal.aborted) return
     error.value = cause instanceof InvitationError ? cause.message : 'No pudimos enviar tu respuesta.'
@@ -114,10 +125,12 @@ async function respond(invitation: ChatInvitation, action: InvitationResponse['a
 
 watch([() => props.matchId, () => auth.token], ([, token], _, onCleanup) => {
   invitations.value = []
+  emit('active', false)
   error.value = ''
   loadError.value = ''
   saving.value = false
   loading = false
+  serverReportsActive = false
   proposalId.value = null
   if (!token) return
   const connection = new AbortController()

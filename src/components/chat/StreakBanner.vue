@@ -27,8 +27,8 @@
       </div>
       <progress class="progress" :value="threshold ?? 1" :max="threshold ?? 1"
         aria-label="Progreso para desbloquear Invitar a cita"></progress>
-      <p class="hint">¡Desbloqueado! Ya pueden planear su cita.</p>
-      <button type="button" class="invite-btn" @click="goInvite">
+      <p class="hint">{{ inviteBlocked ? 'Ya tienen una invitación o cita activa en este chat.' : '¡Desbloqueado! Ya pueden planear su cita.' }}</p>
+      <button v-if="!inviteBlocked" type="button" class="invite-btn" @click="goInvite">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
           <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
@@ -46,7 +46,7 @@ import { useRouter } from 'vue-router'
 import { useChatStore } from '../../stores/chat'
 import { useStreakThreshold } from '../../composables/useStreakThreshold'
 
-const props = defineProps<{ conversationId: string; toolbarTarget?: HTMLElement | null }>()
+const props = defineProps<{ conversationId: string; toolbarTarget?: HTMLElement | null; inviteBlocked?: boolean }>()
 
 const { threshold } = useStreakThreshold()
 const router = useRouter()
@@ -73,7 +73,7 @@ function close() {
 }
 
 function goInvite() {
-  if (unlocked.value) router.push({ path: '/cita/nueva', query: { con: props.conversationId } })
+  if (unlocked.value && !props.inviteBlocked) router.push({ path: '/cita/nueva', query: { con: props.conversationId } })
 }
 </script>
 
