@@ -341,7 +341,20 @@ onUnmounted(() => detailRequest?.abort())
 
 <style scoped>
 .support { display:grid; grid-template-columns: 220px minmax(0,1fr); min-height:100dvh; font:14px/1.5 var(--font-body); }
-.sidebar { display:flex; align-items:center; flex-direction:column; gap:14px; padding:20px 16px; border-right:1px solid var(--rm-border); }
+.sidebar {
+  position:sticky;
+  top:0;
+  align-self:start;
+  box-sizing:border-box;
+  height:100dvh;
+  overflow-y:auto;
+  display:flex;
+  align-items:center;
+  flex-direction:column;
+  gap:14px;
+  padding:20px 16px;
+  border-right:1px solid var(--rm-border);
+}
 .support-brand { display:grid; justify-items:center; gap:14px; }
 .brand { width:150px; height:auto; }
 .section-picker { display:none; }
@@ -410,6 +423,9 @@ blockquote { padding:10px; border-left:3px solid var(--rm-accent); }
 @media (max-width: 820px) {
   .support { grid-template-columns:minmax(0,1fr); align-content:start; }
   .sidebar {
+    position:static;
+    height:auto;
+    overflow:visible;
     display:grid;
     grid-template-columns:minmax(0,1fr);
     gap:10px;
