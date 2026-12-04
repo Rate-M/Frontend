@@ -100,7 +100,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 .modal-header h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   font-size: 22px;
 }
 
@@ -135,11 +135,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   border-radius: 999px;
   cursor: pointer;
   font-family: var(--font-body);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   font-size: 14px;
   color: var(--rm-text);
 }
 .btn-modal-secondary:hover {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
 }
 </style>

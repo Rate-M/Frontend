@@ -26,7 +26,13 @@
       </div>
     </div>
 
+    <div class="desktop-caption">
+      <h2>{{ profile.name }}, {{ profile.age }}</h2>
+      <p>A {{ profile.distanceKm }} km de ti</p>
+    </div>
+
     <div class="info">
+      <h2 class="desktop-about">Sobre {{ profile.name }}</h2>
       <ul class="meta">
         <li v-if="profile.occupation">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -46,8 +52,8 @@
 
       <div v-if="reportable" class="report-actions">
         <ProfileReviews :profile-id="profile.id" />
-        <ReportButton type="profile" :target-id="profile.id" label="Reportar perfil" />
-        <ReportButton v-if="photoPath" type="photo" :target-id="profile.id" :photo="photoPath" label="Reportar foto" />
+        <ReportButton type="profile" :target-id="profile.id" label="Bloquear o reportar perfil" @blocked="emit('blocked')" />
+        <ReportButton v-if="photoPath" type="photo" :target-id="profile.id" :photo="photoPath" label="Reportar foto" @blocked="emit('blocked')" />
       </div>
       <p class="bio">{{ profile.bio }}</p>
 
@@ -64,6 +70,7 @@ import ProfileReviews from './ProfileReviews.vue'
 import ReportButton from '../ReportButton.vue'
 import type { DiscoverProfile } from '../../types/discover'
 
+const emit = defineEmits<{ blocked: [] }>()
 const props = defineProps<{
   profile: DiscoverProfile
   reportable?: boolean
@@ -92,7 +99,7 @@ const prev = () => {
   background: var(--rm-bg);
   border-radius: 28px;
   overflow: hidden;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .photo {
@@ -163,12 +170,12 @@ const prev = () => {
 .photo-overlay h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 38px;
   line-height: 1;
 }
 .photo-overlay h2 span {
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   opacity: 0.9;
 }
 
@@ -181,7 +188,7 @@ const prev = () => {
   background: rgba(255, 255, 255, 0.92);
   color: var(--rm-accent-dark);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 
 .stamp {
@@ -192,7 +199,7 @@ const prev = () => {
   border: 3px solid;
   border-radius: 12px;
   font-size: 22px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   background: rgba(255, 255, 255, 0.85);
@@ -254,5 +261,28 @@ const prev = () => {
   border: 1px solid var(--rm-border);
   font-size: 13px;
   color: var(--rm-text-body);
+}
+.desktop-caption, .desktop-about { display: none; }
+@media (min-width: 1080px) {
+  .pcard { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); column-gap: 48px; background: transparent; overflow: visible; box-shadow: none; }
+  .photo { border-radius: 24px 24px 0 0; grid-column: 1; }
+  .photo-overlay h2 { display: none; }
+  .desktop-caption { display: block; grid-column: 1; padding: 20px 24px; border-radius: 0 0 24px 24px; box-shadow: 0 8px 24px #14121420; }
+  .desktop-caption h2, .desktop-about { font: var(--rm-weight-strong) 28px var(--font-heading); }
+  .desktop-caption p { margin-top: 4px; color: var(--rm-text-secondary); font-size: 13px; }
+  .info { grid-column: 2; grid-row: 1 / span 2; align-self: start; border: 1px solid #ece4e2; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .desktop-about { display: block; }
+  .info .meta { display: none; }
+  .report-actions { order: 1; margin-block: 0; }
+  .bio { margin: 0; }
+}
+@media (max-width: 900px) {
+  .pcard { border-radius: var(--rm-panel-radius); }
+  .photo { aspect-ratio: auto; height: clamp(225px, 52svh, 470px); }
+  .info { padding: 12px 14px 14px; gap: 8px; }
+  .info .report-actions { margin: 0; gap: 2px 12px; }
+  .report-actions :deep(button) { min-height: 38px; font-size: 13px; text-underline-offset: 3px; }
+  .bio { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+  .chips:empty { display: none; }
 }
 </style>

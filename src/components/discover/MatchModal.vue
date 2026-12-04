@@ -80,7 +80,7 @@ defineEmits<{ (e: 'close'): void }>()
   color: var(--rm-accent-dark);
   font-family: var(--font-heading);
   font-size: 30px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .heart {
   width: 48px;
@@ -105,7 +105,7 @@ defineEmits<{ (e: 'close'): void }>()
 .copy h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 44px;
   line-height: 1.05;
 }
@@ -131,7 +131,7 @@ defineEmits<{ (e: 'close'): void }>()
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
   display: flex;
@@ -153,7 +153,7 @@ defineEmits<{ (e: 'close'): void }>()
   color: var(--rm-text);
 }
 .btn-secondary:hover {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
   color: var(--rm-text);
 }
 

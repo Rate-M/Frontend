@@ -36,11 +36,12 @@
       </template>
       <template v-else>
         <button type="button" class="btn-primary" @click="startCamera">Abrir cámara</button>
-        <button type="button" class="btn-ghost" @click="openFile">Subir una foto</button>
+        <button v-if="allowUpload" type="button" class="btn-ghost" @click="openFile">Subir una foto</button>
       </template>
     </div>
 
     <input
+      v-if="allowUpload"
       ref="fileInput"
       type="file"
       accept="image/jpeg,image/png"
@@ -57,8 +58,9 @@ const props = withDefaults(
   defineProps<{
     facing?: 'user' | 'environment'
     shape?: 'portrait' | 'document'
+    allowUpload?: boolean
   }>(),
-  { facing: 'user', shape: 'portrait' }
+  { facing: 'user', shape: 'portrait', allowUpload: true }
 )
 
 const emit = defineEmits<{
@@ -87,7 +89,9 @@ const startCamera = async () => {
   error.value = ''
 
   if (!navigator.mediaDevices?.getUserMedia) {
-    error.value = 'Tu navegador no permite usar la cámara. Sube una foto.'
+    error.value = props.allowUpload
+      ? 'Tu navegador no permite usar la cámara. Sube una foto.'
+      : 'Abre esta página en un navegador con acceso a la cámara para tomar tu selfie.'
     return
   }
 
@@ -109,7 +113,9 @@ const startCamera = async () => {
   } catch (err) {
     console.error('Error de cámara:', err)
     stopCamera()
-    error.value = 'No pudimos acceder a la cámara. Revisa los permisos del navegador o sube una foto.'
+    error.value = props.allowUpload
+      ? 'No pudimos acceder a la cámara. Revisa los permisos del navegador o sube una foto.'
+      : 'Permite el acceso a la cámara en tu navegador y vuelve a intentarlo.'
   }
 }
 
@@ -132,6 +138,7 @@ const snap = () => {
 const openFile = () => fileInput.value?.click()
 
 const onFile = (event: Event) => {
+  if (!props.allowUpload) return
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
@@ -253,7 +260,7 @@ onBeforeUnmount(stopCamera)
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
 }

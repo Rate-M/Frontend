@@ -4,7 +4,8 @@
     <template v-if="confirmation">
       <p v-if="confirmation.status === 'confirmed'">Asistencia confirmada por {{ confirmation.confirmationMethod === 'manual' ? 'ambas personas' : 'ubicación' }}.</p>
       <p v-else-if="confirmation.status === 'scheduled'">
-        La verificación por ubicación abre el {{ formatDateTime(Date.parse(confirmation.windowOpensAt)) }}.
+        {{ confirmation.manualOnly ? 'La confirmación manual estará disponible después del' : 'La verificación por ubicación abre el' }}
+        {{ formatDateTime(Date.parse(confirmation.windowOpensAt)) }}.
       </p>
       <template v-else-if="confirmation.status === 'open'">
         <p v-if="confirmation.yourCheckin?.withinRadius">Tu asistencia quedó registrada. Esperando a la otra persona.</p>
@@ -35,6 +36,7 @@ const api = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api').replac
 interface Confirmation {
   status: 'confirmed' | 'scheduled' | 'open' | 'failed' | 'not_applicable'
   windowOpensAt: string
+  manualOnly?: boolean
   confirmationMethod: 'location' | 'manual' | null
   yourCheckin: { withinRadius: boolean } | null
   manual?: { me: boolean; available: boolean }
@@ -76,7 +78,7 @@ async function run(operation: (token: string, invitation: string) => Promise<Con
 const refresh = () => run((token, invitation) => request(invitation + '/confirmation', token))
 const manual = () => run((token, invitation) => request(invitation + '/manual-confirmations', token, 'POST'))
 const checkIn = () => run(async (token, invitation) => {
-  if (!navigator.geolocation) throw new Error('Abre RateM en un navegador con ubicación disponible.')
+  if (!navigator.geolocation) throw new Error('Abre Rate&Rated en un navegador con ubicación disponible.')
   const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error('No pudimos obtener tu ubicación. Revisa los permisos del navegador.')), {
       enableHighAccuracy: true, maximumAge: 0, timeout: 12000,

@@ -9,6 +9,7 @@ export interface ApiMessage {
   senderId: string
   text: string
   createdAt: string
+  reply?: { messageId: string; senderId: string; text: string }
 }
 
 interface Match {
@@ -50,6 +51,11 @@ export function messageFromApi(message: ApiMessage, userId: string): ChatMessage
   return {
     id: message.id, from, text: message.text, sentAt: Date.parse(message.createdAt),
     ...(from === 'me' ? { status: 'sent' } : {}),
+    ...(message.reply ? { reply: {
+      messageId: message.reply.messageId,
+      from: message.reply.senderId === userId ? 'me' : 'them',
+      text: message.reply.text,
+    } } : {}),
   }
 }
 
@@ -68,7 +74,7 @@ export async function loadConversations(token: string, userId: string, signal: A
       : null
     const name = profile?.name || 'Tu match'
     return {
-      id: match.id, name, online: false, unread: 0,
+      id: match.id, otherUserId: otherId, name, online: false, unread: 0,
       photo: profile?.photos[0]
         ? new URL(profile.photos[0], apiOrigin).href
         : placeholderPhoto('Match', '#B3202E', '#F8D5D2'),

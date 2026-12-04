@@ -9,6 +9,7 @@ export interface DatePlace {
   name: string
   category: SearchCategory
   address: string
+  coordinates: [number, number]
 }
 
 export async function loadDatePlaces(token: string, category: SearchCategory, signal: AbortSignal): Promise<DatePlace[]> {
@@ -27,15 +28,59 @@ export async function loadDatePlaces(token: string, category: SearchCategory, si
   }
   const [longitude, latitude] = coordinates
   const query = new URLSearchParams({ lat: String(latitude), lng: String(longitude), category })
-  const { places } = await get<{ places: { placeId: string }[] }>('/places?' + query)
-  const nearby = await Promise.all(places.slice(0, 5).map(async ({ placeId }) => {
-    const details = await get<{ name: string | null; address: string | null }>(
-      '/places/' + encodeURIComponent(placeId),
-    ).catch(() => null)
-    if (!details?.name) return null
-    return { id: placeId, name: details.name, category, address: details.address ?? '' }
+  const { places } = await get<{ places: {
+    _id: string
+    name: string
+    category: SearchCategory
+    address: string
+    location: { coordinates: [number, number] }
+  }[] }>('/places/community?' + query)
+  return places.map((place) => ({
+    id: place._id,
+    name: place.name,
+    category: place.category,
+    address: place.address,
+    coordinates: place.location.coordinates,
   }))
-  const available = nearby.filter((place) => place !== null)
-  if (places.length && !available.length) throw new Error('No pudimos consultar los detalles de los lugares.')
-  return available
+}
+
+export interface AddressMatch {
+  label: string
+  latitude: number
+  longitude: number
+}
+
+export async function searchPlaceAddress(token: string, address: string): Promise<AddressMatch[]> {
+  const response = await fetch(apiUrl + '/places/address-search', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ address }),
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !Array.isArray(data?.results)) {
+    throw new Error(data?.message ?? 'No pudimos buscar esa dirección.')
+  }
+  return data.results
+}
+
+export async function proposeDatePlace(token: string, place: {
+  name: string
+  category: SearchCategory
+  address: string
+  latitude: number
+  longitude: number
+}) {
+  const response = await fetch(apiUrl + '/places/proposals', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(place),
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => null)
+    throw new Error(error?.message ?? 'No pudimos enviar el lugar a Soporte.')
+  }
+}
+
+export function openStreetMapLink([longitude, latitude]: [number, number]) {
+  return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`
 }

@@ -124,7 +124,7 @@ const segments = (text: string) =>
 
 h3 {
   font-family: var(--font-heading);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   font-size: 26px;
   margin-bottom: 8px;
   color: var(--rm-text);
@@ -135,7 +135,7 @@ h4 {
   margin-top: 24px;
   margin-bottom: 12px;
   color: var(--rm-accent-dark);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 
 p {

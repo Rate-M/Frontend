@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { createMockConversations } from '../types/chat'
-import type { Conversation } from '../types/chat'
+import type { ChatMessage, Conversation } from '../types/chat'
 import { computeStreak } from '../utils/streak'
 import { deleteMatch, loadConversations, loadHistory } from '../services/conversations'
 import { useAuthStore } from './auth'
@@ -112,7 +112,7 @@ export const useChatStore = defineStore('chat', () => {
     }, 2300)
   }
 
-  const sendMessage = (id: string, text: string) => {
+  const sendMessage = (id: string, text: string, reply?: ChatMessage['reply']) => {
     const c = getById(id)
     const clean = text.trim()
     if (!useMocks || !c || !clean) return
@@ -122,7 +122,8 @@ export const useChatStore = defineStore('chat', () => {
       from: 'me',
       text: clean,
       sentAt: Date.now(),
-      status: 'sent'
+      status: 'sent',
+      reply
     })
 
     if (c.online) simulateReply(id)

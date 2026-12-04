@@ -1,0 +1,135 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+
+async function capture(page: Page, info: TestInfo, name: string) {
+  const path = info.outputPath(name + '.png')
+  await page.screenshot({ path })
+  await info.attach(name, { path, contentType: 'image/png' })
+}
+
+async function signIn(page: Page, account: string) {
+  await page.goto('/login')
+  await page.getByLabel('Correo electrónico').fill(account + '@example.test')
+  await page.getByLabel('Contraseña', { exact: true }).fill('Pruebas-RateM-2026!')
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+  await expect(page).not.toHaveURL(/\/login$/)
+}
+
+test('soporte aprueba una solicitud y habilita el acceso al perfil', async ({ page, browser }, info) => {
+  await page.goto('/confirmar-correo/' + 'a'.repeat(64))
+  await expect(page).toHaveURL(/\/verificacion$/)
+  await expect(page.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible()
+  await signIn(page, 'solicitud')
+  await expect(page).toHaveURL(/\/verificacion$/)
+  await expect(page.getByRole('button', { name: 'Consultar mi verificación' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Solicitar verificación' }).click()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Empezar' }).click()
+  await page.getByRole('radio', { name: /INE/ }).check()
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  for (const field of ['Frente', 'Reverso', 'selfie']) {
+    await expect(page.getByRole('heading', { name: new RegExp(field, 'i') })).toBeVisible()
+    if (field === 'selfie') {
+      await expect(page.getByRole('button', { name: 'Subir una foto' })).toHaveCount(0)
+      await expect(page.locator('input[type=file]')).toHaveCount(0)
+      await page.getByRole('button', { name: 'Abrir cámara' }).click()
+      await expect.poll(() => page.locator('video').evaluate((video) => (video as HTMLVideoElement).videoWidth)).toBeGreaterThan(0)
+      await page.getByRole('button', { name: 'Tomar foto' }).click()
+    } else {
+      await expect(page.getByRole('button', { name: 'Subir una foto' })).toBeVisible()
+      await page.locator('input[type=file]').setInputFiles('src/assets/logo.png')
+    }
+    await page.getByRole('button', { name: 'Usar esta foto' }).click()
+  }
+  await page.getByRole('button', { name: 'Enviar para verificar' }).click()
+  await expect(page.getByRole('status')).toContainText('Soporte recibió tu solicitud')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Consultar mi verificación' })).toBeVisible()
+  const timeline = page.getByRole('list', { name: 'Estado de la verificación' })
+  await expect(timeline).toHaveCount(0)
+  await page.getByRole('button', { name: 'Consultar mi verificación' }).click()
+  await expect(timeline.locator('[aria-current=step]')).toHaveText(/En revisión/)
+  await expect(page.getByRole('button', { name: 'Consultar mi verificación' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Solicitar verificación' })).toHaveCount(0)
+  await capture(page, info, 'solicitud')
+
+  const staff = await browser.newPage()
+  try {
+    await signIn(staff, 'soporte')
+    await staff.getByRole('button', { name: 'Verificaciones' }).click()
+    await staff.getByRole('button', { name: 'Abrir acciones' }).click()
+    await expect(staff.getByRole('img', { name: 'Frente del documento' })).toBeVisible()
+    await expect(staff.getByRole('img', { name: 'Reverso del documento' })).toBeVisible()
+    await expect(staff.getByRole('img', { name: 'Selfie' })).toBeVisible()
+    await staff.getByLabel('Acción').selectOption('approved')
+    await staff.getByLabel('Motivo').fill('Identidad y mayoría de edad comprobadas en la prueba.')
+    await capture(staff, info, 'decision-soporte')
+    await staff.getByRole('button', { name: 'Guardar decisión' }).click()
+    await expect(staff.getByRole('listitem').getByText('Aprobado', { exact: true })).toBeVisible()
+  } finally {
+    await staff.close()
+  }
+
+  await expect(timeline.locator('[aria-current=step]')).toHaveText(/Aprobada/, { timeout: 12000 })
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page).toHaveURL(/\/perfil\/crear$/)
+})
+
+test('dos personas registran asistencia GPS y publican sus reseñas', async ({ browser }, info) => {
+  const options = {
+    permissions: ['geolocation'],
+    geolocation: { latitude: 25.54, longitude: -103.44, accuracy: 15 },
+  }
+  const first = await browser.newPage(options)
+  const second = await browser.newPage(options)
+  try {
+    for (const [index, page] of [first, second].entries()) {
+      await signIn(page, index === 0 ? 'cita-a' : 'cita-b')
+      if (index === 0) {
+        await page.goto('/lugares', { waitUntil: 'domcontentloaded' })
+        await expect(page.getByRole('heading', { name: 'Café de prueba' })).toBeVisible()
+        await expect(page.getByTitle('Ubicación del lugar en OpenStreetMap')).toHaveAttribute(
+          'src', /^https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?/,
+        )
+        await expect(page.getByRole('link', { name: 'Invitar aquí' })).toHaveAttribute('href', /lugar=[a-f0-9]{24}/)
+        await page.getByText('Proponer un lugar', { exact: true }).click()
+        await page.getByLabel('Nombre', { exact: true }).fill('Lugar pendiente')
+        await page.getByLabel('Dirección', { exact: true }).fill('Dirección de prueba, Torreón')
+        await expect(page.getByLabel('Latitud')).toHaveCount(0)
+        await page.route('**/api/places/address-search', (route) => route.fulfill({
+          json: { results: [{ label: 'Dirección de prueba, Torreón', latitude: 25.54, longitude: -103.44 }] },
+        }))
+        await page.getByRole('button', { name: 'Buscar dirección' }).click()
+        await expect(page.getByText('Ubicación encontrada')).toBeVisible()
+        await expect(page.getByRole('link', { name: 'Ver punto en el mapa' })).toHaveAttribute('href', /mlat=25.54/)
+        await page.getByRole('button', { name: 'Enviar a Soporte' }).click()
+        await expect(page.getByText(/Lugar enviado/)).toBeVisible()
+        await expect(page.getByRole('heading', { name: 'Lugar pendiente' })).toHaveCount(0)
+      }
+      await page.goto('/citas')
+      await page.context().grantPermissions(['geolocation'], { origin: new URL(page.url()).origin })
+      await page.context().setGeolocation(options.geolocation)
+      await page.getByRole('tab', { name: 'Confirmadas' }).click()
+      await page.getByRole('button', { name: 'Autorizar y verificar ubicación' }).click()
+      if (index === 0) await expect(page.getByText(/Tu asistencia quedó registrada/)).toBeVisible()
+    }
+    await expect(second.getByText('Asistencia confirmada por ubicación.')).toBeVisible()
+    await first.getByRole('button', { name: 'Actualizar asistencia' }).click()
+    await expect(first.getByText('Asistencia confirmada por ubicación.')).toBeVisible()
+    await capture(first, info, 'asistencia-gps')
+
+    for (const [index, page] of [first, second].entries()) {
+      await page.getByLabel('Calificación').selectOption(index === 0 ? '5' : '4')
+      await page.getByLabel('Comentario (opcional)').fill(index === 0 ? 'Muy puntual' : '<strong>Buena conversación</strong>')
+      await page.getByRole('button', { name: 'Enviar reseña' }).click()
+      if (index === 0) await expect(page.getByText(/reseña sigue privada/)).toBeVisible()
+    }
+    await expect(second.getByText('Muy puntual')).toBeVisible()
+    await first.getByRole('button', { name: 'Actualizar reseñas' }).click()
+    await expect(first.getByText('<strong>Buena conversación</strong>', { exact: true })).toBeVisible()
+    await expect(first.locator('.review strong')).toHaveCount(0)
+    await capture(first, info, 'resenas-publicadas')
+  } finally {
+    await first.close()
+    await second.close()
+  }
+})

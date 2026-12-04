@@ -1,9 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import LandingPage from '../views/LandingPage.vue'
 import Login from '../views/Login.vue'
 import Register from '../views/Register.vue'
 import ForgotPassword from '../views/ForgotPassword.vue'
 import ResetPassword from '../views/ResetPassword.vue'
 import ProfileCreateView from '../views/ProfileCreateView.vue'
+import SettingsView from '../views/SettingsView.vue'
+import PublicProfileView from '../views/PublicProfileView.vue'
+import MyProfileView from '../views/MyProfileView.vue'
+import ProfilePhotosView from '../views/ProfilePhotosView.vue'
 import ProfileEditView from '../views/ProfileEditView.vue'
 import VerificationView from '../views/VerificationView.vue'
 import VerifyEmailView from '../views/VerifyEmailView.vue'
@@ -22,7 +27,7 @@ import SupportReportsView from '../views/SupportReportsView.vue'
 import ReviewView from '../views/ReviewView.vue'
 
 const routes = [
-  { path: '/', redirect: '/login' },
+  { path: '/', name: 'Landing', component: LandingPage },
   { path: '/soporte/reportes', name: 'SupportReports', component: SupportReportsView },
   { path: '/login', name: 'Login', component: Login },
   { path: '/registro', name: 'Register', component: Register },
@@ -31,7 +36,11 @@ const routes = [
   { path: '/confirmar-correo', name: 'VerifyEmail', component: VerifyEmailView },
   { path: '/confirmar-correo/:token', name: 'EmailConfirmed', component: EmailConfirmedView },
   { path: '/verificacion', name: 'Verification', component: VerificationView },
+  { path: '/perfiles/:id', name: 'PublicProfile', component: PublicProfileView },
+  { path: '/perfil', name: 'MyProfile', component: MyProfileView },
+  { path: '/ajustes', name: 'Settings', component: SettingsView },
   { path: '/perfil/crear', name: 'ProfileCreate', component: ProfileCreateView },
+  { path: '/perfil/fotos', name: 'ProfilePhotos', component: ProfilePhotosView },
   { path: '/perfil/editar', name: 'ProfileEdit', component: ProfileEditView },
   { path: '/descubrir', name: 'Discover', component: Discover },
   { path: '/notificaciones', name: 'Notifications', component: NotificationsView },
@@ -46,14 +55,21 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to) {
+    if (to.name === 'Landing') return to.hash ? { el: to.hash } : { top: 0 }
+    if (to.name === 'PublicProfile' || to.name === 'ProfilePhotos' || to.name === 'MyProfile' || to.name === 'Login' || to.name === 'Register' || to.name === 'Settings') return { top: 0 }
+  },
   routes,
 })
 
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
-const profileRoutes = new Set(['Discover', 'ProfileCreate', 'ProfileEdit'])
+const profileRoutes = new Set(['Discover', 'ProfileCreate', 'ProfileEdit', 'ProfilePhotos', 'PublicProfile', 'MyProfile', 'Settings'])
 
 router.beforeEach(async (to) => {
+  if (!useMocks && (to.name === 'VerifyDate' || to.name === 'Review')) {
+    return { name: useAuthStore().token ? 'Dates' : 'Login' }
+  }
   if (to.name === 'SupportReports') {
     const auth = useAuthStore()
     if (!auth.token) return { name: 'Login' }

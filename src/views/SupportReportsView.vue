@@ -1,8 +1,19 @@
 <template>
   <div class="support">
     <aside class="sidebar">
-      <img :src="logo" alt="RateM Dating" class="brand" />
-      <span class="support-label">Soporte</span>
+      <div class="support-brand">
+        <img :src="logo" alt="Rate&amp;Rated Dating" class="brand" />
+        <span class="support-label">Soporte</span>
+      </div>
+      <div class="section-picker">
+      <img :src="activeNavigation?.icon" alt="" />
+      <select class="section-select" aria-label="Sección de soporte" :value="activeNavigation?.label"
+        @change="changeSection">
+        <option v-for="item in navigation" :key="item.label" :disabled="item.unavailable" :value="item.label">
+          {{ item.label }}
+        </option>
+      </select>
+      </div>
       <nav aria-label="Soporte">
         <button v-for="item in navigation" :key="item.label" type="button"
           :class="{ selected: (item.section ? section === item.section : section === 'reports' && item.type === selectedType) && !item.unavailable }"
@@ -44,10 +55,13 @@
           </button>
         </div>
         <label class="status-filter">Estado
-          <select v-model="selectedStatus" @change="page = 1">
-            <option value="">Todos</option>
-            <option v-for="(label, value) in reportStatuses" :key="value" :value="value">{{ label }}</option>
-          </select>
+          <span class="status-select">
+            <select v-model="selectedStatus" @change="page = 1">
+              <option value="">Todos</option>
+              <option v-for="(label, value) in reportStatuses" :key="value" :value="value">{{ label }}</option>
+            </select>
+            <img src="../assets/support/chevron-down.svg" alt="" />
+          </span>
         </label>
         <span>Ordenado por <strong>prioridad</strong></span>
       </div>
@@ -95,13 +109,29 @@
         <div v-else-if="detail.content?.name"><strong>{{ detail.content.name }}</strong><p>{{ detail.content.bio }}</p></div>
         <a v-else-if="photoLink" :href="photoLink" target="_blank" rel="noopener noreferrer">Abrir foto reportada</a>
         <p v-else-if="!detail.content?.rating">El contenido reportado ya no está disponible.</p>
-        <section v-if="detail.audit.length" class="audit">
+        <section v-if="history.length" class="audit">
           <h3>Historial de decisiones</h3>
-          <ul><li v-for="(entry, index) in detail.audit" :key="index">
-            {{ date(entry.at) }} · {{ reportStatuses[entry.status] }} · {{ entry.actor }}
+          <ul><li v-for="(entry, index) in history" :key="index">
+            {{ date(entry.at) }} · {{ entry.label }} · {{ entry.actor }}
             <p v-if="entry.note">{{ entry.note }}</p>
           </li></ul>
         </section>
+        <form v-if="!detail.sanction" class="decision sanction" @submit.prevent="sanction">
+          <h3>Cuenta reportada</h3>
+          <p>{{ detail.reportedUserName || detail.reportedUser }}</p>
+          <label>Acción
+            <select v-model="sanctionAction">
+              <option value="warn">Registrar advertencia</option>
+              <option value="watch">Poner en observación</option>
+              <option value="suspend">Suspender temporalmente</option>
+              <option v-if="auth.user?.role === 'admin'" value="ban">Bloquear permanentemente</option>
+              <option value="restore">Restaurar cuenta</option>
+            </select>
+          </label>
+          <label v-if="sanctionAction === 'suspend'">Días <input v-model.number="sanctionDays" type="number" min="1" max="30" required /></label>
+          <label>Motivo <textarea v-model.trim="sanctionReason" maxlength="300" rows="2" required /></label>
+          <div class="detail-actions"><button type="submit" :disabled="saving || !sanctionReason">Aplicar acción</button></div>
+        </form>
         <div v-if="detail.status !== 'resolved'" class="decision">
           <label>Nota de moderación <textarea v-model="note" maxlength="500" rows="3" /></label>
           <div class="detail-actions">
@@ -119,9 +149,9 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import SupportOperations from '../components/SupportOperations.vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { getReport, listReports, reportPhotoUrl, reportStatuses, reportTypes, updateReport } from '../services/moderation'
-import type { ReportDetail, ReportRow, ReportStatus, ReportType, ReportsPage } from '../services/moderation'
-import logo from '../assets/support/logo.png'
+import { applyReportSanction, sanctionLabels, getReport, listReports, reportPhotoUrl, reportStatuses, reportTypes, updateReport } from '../services/moderation'
+import type { ReportDetail, ReportRow, ReportStatus, ReportType, ReportsPage, SanctionAction } from '../services/moderation'
+import logo from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import reportsIcon from '../assets/support/reports.svg'
 import reviewsIcon from '../assets/support/reviews.svg'
 import messagesIcon from '../assets/support/messages.svg'
@@ -149,6 +179,16 @@ const result = ref<ReportsPage | null>(null)
 const loading = ref(false)
 const error = ref('')
 const selectedType = ref<ReportType | ''>('')
+const activeNavigation = computed(() => navigation.find(item =>
+  item.section ? section.value === item.section : section.value === 'reports' && item.type === selectedType.value,
+))
+
+function changeSection(event: Event) {
+  const label = (event.target as HTMLSelectElement).value
+  const item = navigation.find(entry => entry.label === label && !entry.unavailable)
+  if (item) navigate(item)
+}
+
 const selectedStatus = ref<ReportStatus | ''>('')
 const input = ref('')
 const query = ref('')
@@ -199,6 +239,18 @@ const detailLoading = ref(false)
 const detailError = ref('')
 const saving = ref(false)
 const note = ref('')
+const sanctionAction = ref<SanctionAction>('warn')
+const sanctionDays = ref(7)
+const sanctionReason = ref('')
+const history = computed(() => {
+  const report = detail.value
+  if (!report) return []
+  const entries = report.audit.map(entry => ({ ...entry, label: reportStatuses[entry.status] }))
+  const action = report.sanction
+  if (!action) return entries
+  const label = sanctionLabels[action.action] + (action.days ? ' · ' + action.days + ' días' : '')
+  return [...entries, { ...action, label }].sort((left, right) => Date.parse(left.at) - Date.parse(right.at))
+})
 const photoLink = computed(() => detail.value?.content?.photo ? reportPhotoUrl(detail.value.content.photo) : '')
 let detailRequest: AbortController | undefined
 
@@ -217,16 +269,49 @@ async function openReport(row: ReportRow) {
   detail.value = null
   detailError.value = ''
   note.value = ''
+  sanctionAction.value = 'warn'
+  sanctionDays.value = 7
+  sanctionReason.value = ''
   detailLoading.value = true
   saving.value = false
   dialog.value?.showModal()
   try {
     const data = await getReport(token, row.id, controller.signal)
-    if (!controller.signal.aborted) detail.value = data
+    if (!controller.signal.aborted) detail.value = { ...row, ...data }
   } catch (cause) {
     if (!controller.signal.aborted) detailError.value = cause instanceof Error ? cause.message : 'No pudimos abrir el reporte.'
   } finally {
     if (!controller.signal.aborted) detailLoading.value = false
+  }
+}
+
+async function sanction() {
+  const token = auth.token
+  const current = detail.value
+  const signal = detailRequest?.signal
+  if (!token || !current || current.sanction || !signal || saving.value || !sanctionReason.value) return
+  saving.value = true
+  detailError.value = ''
+  try {
+    const result = await applyReportSanction(token, current.id, {
+      action: sanctionAction.value,
+      reason: sanctionReason.value,
+      ...(sanctionAction.value === 'suspend' ? { days: sanctionDays.value } : {}),
+    }, signal)
+    if (!signal.aborted) detail.value = { ...current, ...result }
+  } catch (cause) {
+    if (signal.aborted) return
+    detailError.value = cause instanceof Error ? cause.message : 'No pudimos aplicar la acción.'
+    if (typeof cause === 'object' && cause && 'status' in cause && cause.status === 409) {
+      try {
+        const report = await getReport(token, current.id, signal)
+        if (!signal.aborted) detail.value = { ...current, ...report }
+      } catch {
+        // Keep the conflict message visible if refreshing the report fails.
+      }
+    }
+  } finally {
+    if (!signal.aborted) saving.value = false
   }
 }
 
@@ -257,15 +342,18 @@ onUnmounted(() => detailRequest?.abort())
 <style scoped>
 .support { display:grid; grid-template-columns: 220px minmax(0,1fr); min-height:100dvh; font:14px/1.5 var(--font-body); }
 .sidebar { display:flex; align-items:center; flex-direction:column; gap:14px; padding:20px 16px; border-right:1px solid var(--rm-border); }
+.support-brand { display:grid; justify-items:center; gap:14px; }
 .brand { width:150px; height:auto; }
-.support-label { border:1px solid; border-radius:999px; padding:4px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.18em; }
+.section-picker { display:none; }
+.support-label { border:1px solid; border-radius:999px; padding:4px 16px; font-size:11px; font-weight:var(--rm-weight-heading); text-transform:uppercase; letter-spacing:.18em; }
 .sidebar nav { width:100%; display:grid; gap:4px; margin-top:16px; }
 .sidebar nav button { display:flex; align-items:center; gap:12px; text-align:left; border:0; border-radius:30px; padding:10px 14px; background:transparent; }
+.sidebar nav button img { width:18px; height:18px; flex:none; }
 .sidebar nav button span:nth-child(2) { flex:1; }
 .sidebar nav button.selected { background:var(--rm-accent); color:white; }
 .sidebar nav button:disabled { opacity:.5; }
 .selected img { filter:brightness(0) invert(1); }
-.sign-out { margin-top:auto; align-self:start; }
+.sign-out { margin-top:auto; align-self:center; }
 .workspace { padding:clamp(18px,3.3vw,48px); min-width:0; }
 .header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; }
 h1, h2, dd { font-family:var(--font-heading); }
@@ -275,7 +363,7 @@ h1 { font-size:44px; line-height:1.15; }
 .search input { min-width:0; width:100%; border:0; background:transparent; font:inherit; }
 .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:24px 0; }
 .metrics div { border:1px solid var(--rm-border); border-radius:16px; padding:16px 20px; }
-dd { margin-top:4px; font-size:36px; font-weight:600; }
+dd { margin-top:4px; font-size:36px; font-weight:var(--rm-weight-strong); }
 .metrics div:first-child dd { color:var(--rm-accent); }
 .filters, .chips, .pagination, .detail-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .filters { margin-bottom:20px; }
@@ -285,13 +373,23 @@ button { cursor:pointer; }
 button:disabled { cursor:default; }
 .chips button, .pagination button, .sign-out, .detail-head button, .detail-actions button { border:1px solid; border-radius:999px; background:white; padding:7px 12px; }
 .chips button[aria-pressed="true"] { background:var(--rm-text); color:white; }
-.status-filter select { border:1px solid var(--rm-border); border-radius:7px; padding:4px; background:white; }
+.status-filter { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.status-select { position:relative; display:inline-flex; }
+.status-select img { position:absolute; right:16px; top:50%; transform:translateY(-50%); width:14px; height:14px; pointer-events:none; }
+.status-select select {
+  appearance:none;
+  min-height:44px;
+  padding:8px 40px 8px 12px;
+  border:1px solid var(--rm-border);
+  border-radius:10px;
+  background:white;
+}
 .table-wrap { overflow:auto; border:1px solid var(--rm-border); border-radius:16px; }
 table { width:100%; border-collapse:collapse; min-width:760px; text-align:left; }
 th, td { padding:12px 14px; border-bottom:1px solid var(--rm-border); overflow-wrap:anywhere; }
-th { background:#f5f3f2; color:var(--rm-text-muted); font-weight:500; white-space:nowrap; }
+th { background:#f5f3f2; color:var(--rm-text-muted); font-weight:var(--rm-weight-medium); white-space:nowrap; }
 tr:last-child td { border-bottom:0; }
-.report-link { border:0; background:none; text-decoration:underline; font-weight:600; white-space:nowrap; }
+.report-link { border:0; background:none; text-decoration:underline; font-weight:var(--rm-weight-strong); white-space:nowrap; }
 .pill { display:inline-block; border:1px solid var(--rm-border); padding:3px 8px; border-radius:999px; white-space:nowrap; font-size:12px; }
 .pill.pending { background:var(--rm-accent); color:white; border-color:transparent; }
 .pill.in_review { background:var(--rm-text); color:white; border-color:transparent; }
@@ -301,18 +399,44 @@ tr:last-child td { border-bottom:0; }
 dialog { margin:auto; width:min(560px, calc(100% - 24px)); max-height:85dvh; border:1px solid var(--rm-border); border-radius:18px; color:var(--rm-text); padding:20px; }
 dialog::backdrop { background:#14121470; }
 .detail-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.sanction { border-top:1px solid var(--rm-border); padding-top:14px; }
+.sanction label { display:block; margin-top:8px; }
+.sanction select, .sanction input { margin-left:6px; padding:6px; }
 dialog p, blockquote, .audit, .decision { margin-top:12px; overflow-wrap:anywhere; }
 blockquote { padding:10px; border-left:3px solid var(--rm-accent); }
 .audit ul { padding-left:20px; }
 .decision textarea { display:block; width:100%; resize:vertical; margin:6px 0 10px; padding:8px; border:1px solid var(--rm-border); border-radius:8px; font:inherit; }
 .detail-actions button:last-child { background:var(--rm-accent); color:white; }
 @media (max-width: 820px) {
-  .support { grid-template-columns:1fr; }
-  .sidebar { flex-direction:row; flex-wrap:wrap; border-right:0; border-bottom:1px solid var(--rm-border); }
-  .sidebar nav { display:flex; flex-wrap:wrap; margin-top:0; }
-  .sidebar nav button:disabled { display:none; }
-  .brand { width:90px; }
-  .sign-out { margin:0 0 0 auto; }
-  .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .support { grid-template-columns:minmax(0,1fr); align-content:start; }
+  .sidebar {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:10px;
+    padding:12px 16px;
+    border-right:0;
+    border-bottom:1px solid var(--rm-border);
+  }
+  .support-brand { display:flex; align-items:center; justify-content:center; gap:6px; }
+  .brand { width:clamp(78px, 25vw, 124px); }
+  .support-label { border:0; border-radius:0; border-left:1px solid var(--rm-border); padding:0 0 0 6px; letter-spacing:0; text-transform:none; }
+  .sidebar nav { display:none; }
+  .section-picker { display:block; position:relative; grid-column:1/-1; grid-row:2; }
+  .section-picker img { width:18px; height:18px; position:absolute; left:12px; top:13px; pointer-events:none; }
+  .section-select {
+    appearance:none;
+    width:100%;
+    min-height:44px;
+    padding:8px 34px 8px 40px;
+    border:1px solid var(--rm-border);
+    border-radius:10px;
+    background:white url('../assets/support/chevron-down.svg') right 12px center / 12px no-repeat;
+  }
+  .sign-out { display:none; }
+  .workspace { padding:20px 16px; }
+  h1 { font-size:30px; font-weight:var(--rm-weight-medium); }
+  .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:16px 0; }
+  .metrics div { padding:10px 12px; }
+  dd { font-size:26px; }
 }
 </style>

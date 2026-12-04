@@ -35,7 +35,7 @@ const current = computed(() => (status.value ? STATES[status.value] : null))
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   background: var(--rm-bg);
   border: 1px solid var(--rm-border);
   color: var(--rm-text-muted);

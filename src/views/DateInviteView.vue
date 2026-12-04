@@ -2,13 +2,7 @@
   <div class="invite-page">
     <div class="invite-shell">
       <header class="head">
-        <button type="button" class="back-btn" aria-label="Volver" @click="router.back()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
         <h1>Nueva cita</h1>
-        <span class="head-spacer" />
       </header>
 
       <section class="block">
@@ -36,8 +30,8 @@
             </button>
           </li>
         </ul>
-        <p v-if="threshold !== null" class="hint">Se desbloquea al llegar a {{ threshold }} días de racha escribiéndose.</p>
-        <p v-else class="hint">{{ loading ? 'Cargando la configuración de citas…' : 'No se pudo verificar la racha mínima.' }}</p>
+        <p v-if="threshold !== null && !chat.conversations.some(isUnlocked)" class="hint">Se desbloquea al llegar a {{ threshold }} días de racha escribiéndose.</p>
+        <p v-else-if="threshold === null" class="hint">{{ loading ? 'Cargando la configuración de citas…' : 'No se pudo verificar la racha mínima.' }}</p>
       </section>
 
       <section class="block">
@@ -45,31 +39,43 @@
           <h2 class="label">Lugar</h2>
           <router-link v-if="chat.useMocks" to="/lugares" class="map-link">Ver en el mapa</router-link>
         </div>
-        <label v-if="!chat.useMocks">
-          Categoría
-          <select v-model="category" :disabled="sending">
-            <option value="cafe">Cafeterías</option>
-            <option value="parque">Parques</option>
-            <option value="restaurante">Restaurantes</option>
-          </select>
+        <div v-if="!chat.useMocks && !manualEntry" class="chips" role="group" aria-label="Categoría del lugar">
+          <button v-for="option in placeCategories" :key="option.value" type="button" class="chip"
+            :class="{ active: category === option.value }" :aria-pressed="category === option.value"
+            :disabled="sending" @click="category = option.value">
+            {{ option.label }}
+          </button>
+        </div>
+        <template v-if="!manualEntry">
+          <p v-if="loadingPlaces" class="place-status" role="status">Buscando lugares cercanos…</p>
+          <div v-else-if="placeError" class="place-status">
+            <p role="alert">{{ placeError }}</p>
+            <button type="button" class="chip" :disabled="sending" @click="placeSearchAttempt++">Reintentar</button>
+          </div>
+          <p v-else-if="!sortedPlaces.length" class="place-status">No encontramos lugares en esta categoría.</p>
+          <ul v-if="sortedPlaces.length" class="places">
+            <li v-for="p in sortedPlaces" :key="p.id">
+              <button type="button" class="place" :class="{ active: placeId === p.id }" @click="placeId = p.id">
+                <span class="place-icon"><CategoryIcon :category="p.category" :size="18" /></span>
+                <span class="place-text">
+                  <strong>{{ p.name }}</strong>
+                  <small>{{ categoryLabels[p.category] }}<template v-if="p.address"> · {{ p.address }}</template></small>
+                </span>
+                <svg v-if="placeId === p.id" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12.5l4.500 4.500L19 7.500" />
+                </svg>
+              </button>
+            </li>
+          </ul>
+        </template>
+        <label v-if="manualEntry" class="manual-place">
+          Nombre y dirección del lugar
+          <input v-model="manualPlace" maxlength="180" placeholder="Ej. Café Central, Av. Juárez 120" />
+          <small>Ambos podrán confirmar su asistencia manualmente después de la cita.</small>
         </label>
-        <p v-if="loadingPlaces" role="status">Buscando lugares cercanos…</p>
-        <p v-else-if="placeError" role="alert">{{ placeError }}</p>
-        <p v-else-if="!sortedPlaces.length">No encontramos lugares en esta categoría.</p>
-        <ul class="places">
-          <li v-for="p in sortedPlaces" :key="p.id">
-            <button type="button" class="place" :class="{ active: placeId === p.id }" @click="placeId = p.id">
-              <span class="place-icon"><CategoryIcon :category="p.category" :size="18" /></span>
-              <span class="place-text">
-                <strong>{{ p.name }}</strong>
-                <small>{{ categoryLabels[p.category] }}<template v-if="p.address"> · {{ p.address }}</template></small>
-              </span>
-              <svg v-if="placeId === p.id" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12.5l4.500 4.500L19 7.500" />
-              </svg>
-            </button>
-          </li>
-        </ul>
+        <button v-if="!chat.useMocks" type="button" class="chip" @click="manualEntry = !manualEntry">
+          {{ manualEntry ? 'Buscar lugares cercanos' : 'Escribir el lugar' }}
+        </button>
       </section>
 
       <section class="block">
@@ -110,8 +116,8 @@
         <span class="counter">{{ note.length }}/140</span>
       </section>
 
-      <p v-if="ready && person && place" class="summary">
-        Invitarás a <strong>{{ person.name }}</strong> a <strong>{{ place.name }}</strong>
+      <p v-if="ready && person" class="summary">
+        Invitarás a <strong>{{ person.name }}</strong> a <strong>{{ selectedPlaceName }}</strong>
         el <strong>{{ formatDateTime(startsAt) }}</strong>.
       </p>
 
@@ -169,12 +175,21 @@ watch([threshold, () => chat.getById(qCon)], () => {
   const initialConv = chat.getById(qCon)
   if (!convId.value && initialConv && isUnlocked(initialConv)) convId.value = initialConv.id
 }, { immediate: true })
+const placeCategories = [
+  { value: 'cafe', label: 'Cafeterías' },
+  { value: 'parque', label: 'Parques' },
+  { value: 'restaurante', label: 'Restaurantes' },
+] as const
+
+const placeSearchAttempt = ref(0)
 const placeId = ref(chat.useMocks ? getPlace(qLugar)?.id ?? '' : '')
 const dayKey = ref('')
 const time = ref('')
 const note = ref('')
+const manualEntry = ref(false)
+const manualPlace = ref('')
 
-watch([category, () => auth.token], async ([selectedCategory, token], _, onCleanup) => {
+watch([category, () => auth.token, placeSearchAttempt], async ([selectedCategory, token], _, onCleanup) => {
   if (chat.useMocks) return
   nearbyPlaces.value = []
   placeId.value = ''
@@ -233,22 +248,26 @@ const startsAt = computed(() => {
   return start.getTime()
 })
 
-const ready = computed(() => !!person.value && isUnlocked(person.value) && !!place.value && startsAt.value > 0)
+const selectedPlaceName = computed(() => manualEntry.value ? manualPlace.value.trim() : place.value?.name)
+const ready = computed(() => !!person.value && isUnlocked(person.value) && startsAt.value > Date.now() &&
+  (manualEntry.value ? manualPlace.value.trim().length >= 3 : !!place.value))
 
 const submit = async () => {
   const p = person.value
   const pl = place.value
-  if (!ready.value || !p || !pl || sending.value) return
+  if (!ready.value || !p || sending.value) return
 
   sendError.value = ''
   sending.value = true
   try {
     if (chat.useMocks) {
+      if (!pl) return
       dates.send({ conversationId: p.id, placeId: pl.id, startsAt: startsAt.value, note: note.value })
     } else {
       if (!auth.token) throw new Error('Inicia sesión para enviar una invitación.')
+      const location = manualEntry.value ? { manualPlace: manualPlace.value.trim() } : { placeId: pl!.id }
       await createInvitation(p.id, auth.token, {
-        placeId: pl.id, startsAt: new Date(startsAt.value).toISOString(), note: note.value,
+        ...location, startsAt: new Date(startsAt.value).toISOString(), note: note.value,
       })
     }
     await router.replace('/chat/' + encodeURIComponent(p.id))
@@ -277,7 +296,7 @@ const submit = async () => {
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 28px 24px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .head {
@@ -288,30 +307,12 @@ const submit = async () => {
 .head h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
-.back-btn,
-.head-spacer {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-}
-.back-btn {
-  border-radius: 999px;
-  border: 1px solid var(--rm-border);
-  background: var(--rm-bg);
-  color: var(--rm-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-.back-btn:hover {
-  border-color: var(--rm-text);
-}
+
+
 
 .block {
   display: flex;
@@ -321,7 +322,7 @@ const submit = async () => {
 .label {
   margin: 0;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.02em;
 }
 .label-row {
@@ -368,7 +369,7 @@ const submit = async () => {
 }
 .pname {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .person.active {
   border-color: var(--rm-accent);
@@ -385,6 +386,8 @@ const submit = async () => {
   font-size: 11px;
   color: var(--rm-text-muted);
 }
+
+.place-status { padding: 12px 14px; border-radius: 12px; background: var(--rm-surface-muted); color: var(--rm-text-secondary); font-size: 13px; line-height: 1.45; }
 
 .places {
   list-style: none;
@@ -510,7 +513,7 @@ textarea:focus {
   color: #fff;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
   transition: background 0.2s, opacity 0.2s;
@@ -528,4 +531,13 @@ textarea:focus {
     padding: 24px 16px 28px;
   }
 }
+.place-status button { margin-top: 8px; }
+@media (max-width: 560px) {
+  .invite-page { padding: 14px; }
+  .invite-shell { padding: 18px 12px 24px; box-shadow: none; gap: 18px; }
+  .head h1 { font-size: clamp(24px, 7vw, 32px); }
+}
+.manual-place { display: grid; gap: 7px; width: 100%; font-size: 13px; }
+.manual-place input { min-height: 44px; padding: 10px 12px; border: 1px solid var(--rm-border); border-radius: 12px; color: var(--rm-text); background: var(--rm-bg); }
+.manual-place small { color: var(--rm-text-secondary); }
 </style>

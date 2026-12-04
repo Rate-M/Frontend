@@ -74,7 +74,7 @@ defineProps<{ place: Place }>()
 .titles h3 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   font-size: 26px;
   line-height: 1.1;
 }

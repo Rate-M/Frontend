@@ -74,7 +74,7 @@ const confirm = () => {
 .manual h3 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 26px;
   line-height: 1.1;
 }
@@ -127,7 +127,7 @@ const confirm = () => {
   border-color: var(--rm-success);
   background: var(--rm-success-bg);
   color: var(--rm-success);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .spinner {
   width: 18px;
@@ -148,7 +148,7 @@ const confirm = () => {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.04em;
   cursor: pointer;
   display: flex;
@@ -173,7 +173,7 @@ const confirm = () => {
   color: var(--rm-text);
 }
 .btn-secondary:hover {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
   color: var(--rm-text);
 }
 </style>

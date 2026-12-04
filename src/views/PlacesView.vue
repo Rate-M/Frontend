@@ -1,101 +1,125 @@
 <template>
   <div class="places-page">
-    <div class="places-shell">
-      <header class="head">
-        <router-link to="/descubrir" class="back-btn" aria-label="Volver a descubrir">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </router-link>
-        <h1>Lugares para citas</h1>
-        <span class="head-spacer" />
-      </header>
+    <section class="places-list" aria-labelledby="places-title">
+      <h1 id="places-title">Lugares para tu cita</h1>
+      <label class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 4 4" />
+        </svg>
+        <input v-model="query" type="search" placeholder="Buscar lugares" aria-label="Buscar lugares" />
+      </label>
+      <div class="filters" role="group" aria-label="Filtrar por tipo de lugar">
+        <button v-for="filter in filters" :key="filter.key" type="button" class="chip"
+          :aria-pressed="category === filter.key" @click="category = filter.key">
+          {{ filter.label }}
+        </button>
+      </div>
 
-      <p class="lead">Lugares públicos y concurridos, ideales para una primera cita segura.</p>
-
-      <ul class="filters" role="group" aria-label="Filtrar por tipo de lugar">
-        <li v-for="f in filters" :key="f.key">
-          <button type="button" class="chip" :class="{ active: category === f.key }" @click="category = f.key">
-            {{ f.label }}
+      <h2>Sugeridos cerca de ti</h2>
+      <p v-if="loading" class="notice" role="status">Buscando lugares…</p>
+      <div v-else-if="error" class="notice" role="status">
+        <strong>No pudimos cargar los lugares</strong>
+        <p>{{ error }}</p>
+        <button type="button" class="chip" @click="attempt++">Reintentar</button>
+      </div>
+      <p v-else-if="!results.length" class="notice" role="status">
+        {{ query.trim() ? 'No hay resultados para esta búsqueda.' : 'No encontramos lugares en esta categoría.' }}
+      </p>
+      <ul v-else class="results">
+        <li v-for="place in results" :key="place.id">
+          <button type="button" class="row" :aria-pressed="place.id === selected?.id" @click="selectedId = place.id">
+            <span class="row-icon" aria-hidden="true"><CategoryIcon :category="place.category" :size="20" /></span>
+            <span class="row-text">
+              <strong>{{ place.name }}</strong>
+              <small><span>{{ categoryLabels[place.category] }}</span><template v-if="'distanceKm' in place"> · a {{ place.distanceKm }} km</template></small>
+            </span>
           </button>
         </li>
       </ul>
+      <router-link v-if="!useMocks && !loading && !results.length" class="chip" to="/cita/nueva">
+        Elegir un lugar manualmente
+      </router-link>
+      <details v-if="!useMocks && auth.token" class="propose">
+        <summary>Proponer un lugar</summary>
+        <form @submit.prevent="selectedAddress ? submitProposal() : lookUpAddress()">
+          <label>Nombre <input v-model.trim="proposal.name" required maxlength="100" /></label>
+          <label>Dirección
+            <input v-model.trim="proposal.address" required minlength="5" maxlength="200"
+              placeholder="Calle y número, ciudad" :disabled="searchingAddress || sending" />
+          </label>
+          <label>Categoría
+            <select v-model="proposal.category">
+              <option value="cafe">Café</option>
+              <option value="restaurante">Restaurante</option>
+              <option value="parque">Parque</option>
+            </select>
+          </label>
+          <button v-if="!selectedAddress" class="chip" :disabled="searchingAddress || addressMatches.length > 1">
+            {{ searchingAddress ? 'Buscando…' : 'Buscar dirección' }}
+          </button>
+          <label v-if="addressMatches.length > 1">Selecciona el resultado correcto
+            <select v-model="selectedAddress" :disabled="sending">
+              <option :value="null" disabled>Selecciona una dirección</option>
+              <option v-for="match in addressMatches" :key="match.longitude + ':' + match.latitude" :value="match">{{ match.label }}</option>
+            </select>
+          </label>
+          <div v-if="selectedAddress" class="address-match">
+            <strong>Ubicación encontrada</strong>
+            <p>{{ selectedAddress.label }}</p>
+            <a :href="openStreetMapLink([selectedAddress.longitude, selectedAddress.latitude])"
+              target="_blank" rel="noopener">Ver punto en el mapa</a>
+          </div>
+          <small v-if="addressMatches.length">Datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
+          <button v-if="selectedAddress" class="chip" :disabled="sending">Enviar a Soporte</button>
+        </form>
+        <p v-if="proposalMessage" role="status">{{ proposalMessage }}</p>
+      </details>
+    </section>
 
-      <section v-if="!useMocks" class="block">
-        <h2 class="section-title">Cerca de ti</h2>
-        <p v-if="loading" role="status">Buscando lugares…</p>
-        <div v-else-if="error" role="alert">
-          <p>{{ error }}</p>
-          <button type="button" class="chip" @click="attempt++">Reintentar</button>
+    <section class="places-preview" :class="{ 'with-map': mapUrl }" aria-label="Ubicación del lugar">
+      <PlacesMap v-if="useMocks && demoResults.length" class="demo-map" :places="demoResults"
+        :selected-id="selected?.id ?? null" @select="selectedId = $event" />
+      <iframe v-else-if="mapUrl" class="osm-map" :src="mapUrl" loading="lazy"
+        title="Ubicación del lugar en OpenStreetMap"
+        referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+
+      <article v-if="selected" class="preview-card">
+        <h2>{{ selected.name }}</h2>
+        <p v-if="selected.address">{{ selected.address }}</p>
+        <div class="actions">
+          <router-link class="chip" :to="{ path: '/cita/nueva', query: { lugar: selected.id, categoria: selected.category } }">
+            Invitar aquí
+          </router-link>
+          <a v-if="'coordinates' in selected" class="chip" :href="openStreetMapLink(selected.coordinates)" target="_blank" rel="noopener">Abrir en OpenStreetMap</a>
         </div>
-        <p v-else-if="!nearby.length">No encontramos lugares en esta categoría.</p>
-        <ul v-else class="list">
-          <li v-for="place in nearby" :key="place.id">
-            <h3>{{ place.name }}</h3>
-            <p>{{ place.address }}</p>
-            <div class="real-actions">
-              <router-link class="btn-primary" :to="{ path: '/cita/nueva', query: { lugar: place.id, categoria: place.category } }">Invitar aquí</router-link>
-              <a class="btn-secondary" :href="mapsUrl(place)" target="_blank" rel="noopener">Cómo llegar</a>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <template v-else>
-        <PlacesMap :places="filtered" :selected-id="selected ? selected.id : null" @select="toggle" />
-
-        <PlaceCard v-if="selected" :place="selected">
-          <template #actions>
-            <button type="button" class="btn-primary" @click="inviteSelected">Invitar a una cita aquí</button>
-            <a class="btn-secondary" :href="selected ? mapsUrl(selected) : '#'" target="_blank" rel="noopener">Cómo llegar</a>
-          </template>
-        </PlaceCard>
-        <p v-else class="tip">Toca un pin del mapa para ver los detalles del lugar.</p>
-
-        <section class="block">
-          <h2 class="section-title">
-            Cerca de ti
-            <span class="count">{{ sorted.length }}</span>
-          </h2>
-
-          <ul class="list">
-            <li v-for="p in sorted" :key="p.id">
-              <button type="button" class="row" :class="{ active: selected && selected.id === p.id }" @click="toggle(p.id)">
-                <span class="row-icon"><CategoryIcon :category="p.category" :size="20" /></span>
-                <span class="row-text">
-                  <strong>{{ p.name }}</strong>
-                  <small>{{ categoryLabels[p.category] }} · a {{ p.distanceKm }} km</small>
-                </span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-            </li>
-          </ul>
-        </section>
-      </template>
-    </div>
+      </article>
+      <p v-else class="preview-card preview-status" role="status">
+        {{ loading ? 'Buscando lugares cercanos…' : 'El mapa no está disponible por ahora.' }}
+      </p>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, reactive, computed, watch } from 'vue'
 import PlacesMap from '../components/places/PlacesMap.vue'
-import PlaceCard from '../components/places/PlaceCard.vue'
 import CategoryIcon from '../components/places/CategoryIcon.vue'
 import { places, categoryLabels } from '../types/places'
 import type { PlaceCategory } from '../types/places'
 import { useAuthStore } from '../stores/auth'
-import { loadDatePlaces, type DatePlace } from '../services/datePlaces'
+import { loadDatePlaces, openStreetMapLink, proposeDatePlace, searchPlaceAddress, type AddressMatch, type DatePlace } from '../services/datePlaces'
 
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 const auth = useAuthStore()
+
+
 const category = ref<PlaceCategory | 'all'>(useMocks ? 'all' : 'cafe')
 const nearby = ref<DatePlace[]>([])
 const loading = ref(false)
 const error = ref('')
 const attempt = ref(0)
+const query = ref('')
+const selectedId = ref<string | null>(null)
 
 watch([category, () => auth.token, attempt], async ([selectedCategory, token], _, onCleanup) => {
   if (useMocks || selectedCategory === 'all' || selectedCategory === 'museo') return
@@ -115,249 +139,239 @@ watch([category, () => auth.token, attempt], async ([selectedCategory, token], _
     if (!controller.signal.aborted) loading.value = false
   }
 }, { immediate: true })
-const selectedId = ref<string | null>(null)
-const router = useRouter()
 
-const inviteSelected = () => {
-  if (selected.value) router.push({ path: '/cita/nueva', query: { lugar: selected.value.id } })
-}
-
-const allFilters: { key: PlaceCategory | 'all'; label: string }[] = [
-  { key: 'all', label: 'Todos' },
-  ...(Object.keys(categoryLabels) as PlaceCategory[]).map((key) => ({ key, label: categoryLabels[key] }))
+const filters: { key: PlaceCategory | 'all'; label: string }[] = [
+  ...(useMocks ? [{ key: 'all' as const, label: 'Todos' }] : []),
+  { key: 'cafe', label: 'Café' },
+  { key: 'restaurante', label: 'Restaurante' },
+  { key: 'parque', label: 'Parque' },
+  ...(useMocks ? [{ key: 'museo' as const, label: categoryLabels.museo }] : []),
 ]
-const filters = allFilters.filter(({ key }) => useMocks || (key !== 'all' && key !== 'museo'))
 
-const filtered = computed(() =>
-  category.value === 'all' ? places : places.filter((p) => p.category === category.value)
-)
-const sorted = computed(() => [...filtered.value].sort((a, b) => a.distanceKm - b.distanceKm))
-const selected = computed(() => filtered.value.find((p) => p.id === selectedId.value) ?? null)
+const searchText = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const matchesQuery = (place: { name: string; address: string }) =>
+  searchText(place.name + ' ' + place.address).includes(searchText(query.value.trim()))
 
-const toggle = (id: string) => {
-  selectedId.value = selectedId.value === id ? null : id
+const demoResults = computed(() => places
+  .filter((place) => (category.value === 'all' || place.category === category.value) && matchesQuery(place))
+  .sort((a, b) => a.distanceKm - b.distanceKm))
+const results = computed(() => useMocks ? demoResults.value : nearby.value.filter(matchesQuery))
+const selected = computed(() => results.value.find((place) => place.id === selectedId.value) ?? results.value[0])
+
+const mapUrl = computed(() => {
+  const place = selected.value
+  if (!place || !('coordinates' in place)) return null
+  const [longitude, latitude] = place.coordinates
+  const params = new URLSearchParams({
+    bbox: [Math.max(-180, longitude - 0.008), Math.max(-90, latitude - 0.006),
+      Math.min(180, longitude + 0.008), Math.min(90, latitude + 0.006)].join(','),
+    layer: 'mapnik',
+    marker: [latitude, longitude].join(','),
+  })
+  return `https://www.openstreetmap.org/export/embed.html?${params}`
+})
+
+const proposal = reactive({
+  name: '', address: '', category: 'cafe' as DatePlace['category'],
+})
+const proposalMessage = ref('')
+const sending = ref(false)
+
+const searchingAddress = ref(false)
+const addressMatches = ref<AddressMatch[]>([])
+const selectedAddress = ref<AddressMatch | null>(null)
+
+watch(() => proposal.address, () => {
+  addressMatches.value = []
+  selectedAddress.value = null
+})
+
+async function lookUpAddress() {
+  if (searchingAddress.value || !auth.token || proposal.address.length < 5) return
+  searchingAddress.value = true
+  proposalMessage.value = ''
+  try {
+    addressMatches.value = await searchPlaceAddress(auth.token, proposal.address)
+    if (addressMatches.value.length === 1) selectedAddress.value = addressMatches.value[0] ?? null
+    if (!addressMatches.value.length) proposalMessage.value = 'No encontramos esa dirección. Agrega la colonia o la ciudad y vuelve a buscar.'
+  } catch (error) {
+    proposalMessage.value = error instanceof Error ? error.message : 'No pudimos buscar esa dirección.'
+  } finally {
+    searchingAddress.value = false
+  }
 }
 
-const mapsUrl = (p: { name: string; address: string }) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.address}`)}`
+async function submitProposal() {
+  const match = selectedAddress.value
+  if (sending.value || !auth.token || !match) return
+  sending.value = true
+  proposalMessage.value = ''
+  try {
+    await proposeDatePlace(auth.token, { ...proposal, latitude: match.latitude, longitude: match.longitude })
+    Object.assign(proposal, { name: '', address: '' })
+    proposalMessage.value = 'Lugar enviado. Aparecerá en el catálogo cuando Soporte lo apruebe.'
+  } catch (error) {
+    proposalMessage.value = error instanceof Error ? error.message : 'No pudimos enviar el lugar.'
+  } finally {
+    sending.value = false
+  }
+}
 </script>
 
 <style scoped>
-.real-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .places-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(290px, 38%) minmax(0, 1fr);
+  min-height: 100dvh;
 }
-.places-shell {
+.places-list { padding: 32px clamp(16px, 2.3vw, 36px); }
+
+
+h1 {
+  margin: 0 0 20px;
+  font: var(--rm-weight-medium) clamp(28px, 2.7vw, 38px)/1.1 var(--font-heading);
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--rm-border);
+  border-radius: 999px;
+}
+.search:focus-within { border-color: var(--rm-accent); }
+.search svg { width: 18px; height: 18px; flex-shrink: 0; }
+.search input {
   width: 100%;
-  max-width: 560px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  background: var(--rm-bg);
-  border-radius: 28px;
-  padding: 28px 24px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
 }
-
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.head h1 {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-weight: 500;
-  font-size: 32px;
-  line-height: 1.1;
-  text-align: center;
-}
-.back-btn,
-.head-spacer {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-}
-.back-btn {
-  border-radius: 999px;
-  border: 1px solid var(--rm-border);
-  color: var(--rm-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  transition: border-color 0.2s;
-}
-.back-btn:hover {
-  border-color: var(--rm-text);
-  color: var(--rm-text);
-}
-
-.lead {
-  text-align: center;
-  font-size: 14px;
-  color: var(--rm-text-secondary);
-}
-
-.filters {
-  list-style: none;
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
+.filters, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters { margin: 14px 0 22px; }
 .chip {
-  white-space: nowrap;
-  padding: 9px 16px;
+  padding: 8px 13px;
   border-radius: 999px;
   border: 1px solid var(--rm-border);
   background: var(--rm-bg);
-  font-family: var(--font-body);
+  font: inherit;
   font-size: 13px;
-  color: var(--rm-text-body);
+  color: var(--rm-text);
   cursor: pointer;
-  transition: border-color 0.2s, background 0.2s, color 0.2s;
+  text-decoration: none;
 }
-.chip:hover {
-  border-color: var(--rm-text);
-}
-.chip.active {
+.chip[aria-pressed="true"], .actions a:first-child {
   background: var(--rm-text);
   border-color: var(--rm-text);
-  color: #fff;
+  color: white;
 }
-
-.tip {
-  text-align: center;
-  font-size: 13px;
-  color: var(--rm-text-muted);
-}
-
-.block {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.section-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rm-text-muted);
-}
-.count {
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--rm-btn-secondary);
-  color: var(--rm-accent-dark);
+.places-list h2 {
+  margin: 0 0 10px;
   font-size: 11px;
-  letter-spacing: 0;
+  font-weight: var(--rm-weight-strong);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--rm-text-secondary);
 }
-
-.list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+.results { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .row {
-  width: 100%;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 18px;
+  width: 100%;
+  gap: 12px;
+  padding: 10px;
   border: 1px solid var(--rm-border);
+  border-radius: 14px;
   background: var(--rm-bg);
-  font-family: var(--font-body);
   color: var(--rm-text);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.2s, background 0.2s;
 }
-.row:hover {
-  border-color: var(--rm-text);
-}
-.row.active {
-  background: #fdf3f2;
-  border-color: var(--rm-accent);
-}
+.row:hover, .row[aria-pressed="true"] { border-color: var(--rm-accent); }
 .row-icon {
-  width: 42px;
-  height: 42px;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
   flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--rm-accent);
+  color: white;
+}
+.row-text { display: grid; gap: 4px; min-width: 0; }
+.row-text strong { font: var(--rm-weight-strong) 21px/1.1 var(--font-heading); overflow-wrap: anywhere; }
+.row-text small { font: 12px var(--font-body); color: var(--rm-text-secondary); }
+.row-text small span {
+  display: inline-block;
+  padding: 2px 7px;
   border-radius: 999px;
   border: 1px solid var(--rm-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  color: var(--rm-accent-dark);
 }
-.row-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.row-text strong {
+.notice {
+  padding: 18px;
+  border: 1px solid var(--rm-border);
+  border-radius: 14px;
   font-size: 14px;
-}
-.row-text small {
-  font-size: 12px;
   color: var(--rm-text-secondary);
 }
-.row svg {
-  color: var(--rm-text-muted);
+.propose { margin-top: 24px; }
+.address-match { padding: 12px; border: 1px solid var(--rm-border); border-radius: 12px; }
+.address-match p { margin: 4px 0; }
+.propose summary { cursor: pointer; }
+.propose form, .propose label { display: grid; gap: 8px; }
+.propose form { margin-top: 12px; }
+.propose input, .propose select { font: inherit; padding: 8px; }
+.notice strong { color: var(--rm-text); }
+.notice p { margin: 6px 0 12px; }
+.places-preview {
+  position: sticky;
+  top: 0;
+  display: grid;
+  place-items: start start;
+  background: #f6f4f2;
+  height: 100dvh;
+  min-height: 380px;
+  padding: 24px;
+  isolation: isolate;
+  overflow: hidden;
 }
+.osm-map, .demo-map {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.demo-map { border: 0; border-radius: 0; }
+.with-map { grid-template-rows: minmax(200px, 1fr) auto; padding: 0; }
+.osm-map { position: static; z-index: auto; border: 0; }
+.with-map .preview-card {
+  width: 100%;
+  max-width: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.preview-card {
+  margin: 0;
+  max-width: min(100%, 380px);
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--rm-bg);
+  box-shadow: 0 2px 12px #0002;
+}
+.preview-card h2 { margin: 0; font: var(--rm-weight-strong) 26px var(--font-heading); }
+.preview-card p { margin: 4px 0 0; color: var(--rm-text-secondary); font-size: 14px; }
+.preview-status { font-size: 14px; color: var(--rm-text-secondary); }
+.actions { margin-top: 12px; }
 
-.btn-primary,
-.btn-secondary {
-  height: 50px;
-  border: 0;
-  border-radius: 999px;
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  transition: background 0.2s;
-}
-.btn-primary {
-  background: var(--rm-accent);
-  color: #fff;
-}
-.btn-primary:hover {
-  background: var(--rm-accent-dark);
-  color: #fff;
-}
-.btn-secondary {
-  background: var(--rm-btn-secondary);
-  color: var(--rm-text);
-}
-.btn-secondary:hover {
-  background: #f3bdb8;
-  color: var(--rm-text);
-}
-
-@media (max-width: 380px) {
-  .places-shell {
-    padding: 24px 16px 28px;
-  }
+@media (max-width: 900px) {
+  .places-page { grid-template-columns: minmax(0, 1fr); min-height: auto; }
+  .places-preview { position: relative; height: 340px; min-height: 0; padding: 16px; }
+  .places-preview.with-map { height: 400px; padding: 0; }
 }
 </style>

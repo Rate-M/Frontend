@@ -1,5 +1,5 @@
 import { emptyProfile } from '../types/profile'
-import type { Gender, LookingFor, ProfileFormData, ZodiacSign } from '../types/profile'
+import type { Gender, LookingFor, ProfileFormData, ProfilePhoto, ZodiacSign } from '../types/profile'
 
 const apiUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api').replace(/\/$/, '')
 
@@ -49,7 +49,7 @@ export async function createProfile(token: string, data: ProfileFormData) {
   await save('', token, { method: 'POST', body })
 }
 
-export function saveProfilePreferences(token: string, data: ProfileFormData) {
+export function saveProfilePreferences(token: string, data: Pick<ProfileFormData, 'ageMin' | 'ageMax' | 'maxDistanceKm'>) {
   return save('/preferences', token, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -64,14 +64,17 @@ function formValue<T extends string>(mapping: Record<T, string>, value?: string)
   return match ? match[0] as T : ''
 }
 
-export async function loadMyProfile(token: string): Promise<ProfileFormData> {
+export async function loadMyProfile(token: string): Promise<ProfileFormData & { age: number | null; hasLocation: boolean; userId: string }> {
   const response = await fetch(apiUrl + '/profiles/me', { headers: { Authorization: 'Bearer ' + token } })
   const profile = await response.json().catch(() => null)
   if (!response.ok || !profile) throw new Error(profile?.message ?? 'No pudimos cargar tu perfil.')
   const origin = new URL(apiUrl, window.location.origin).origin
   return {
     ...emptyProfile(),
+    userId: profile.user,
     displayName: profile.name,
+    age: profile.age ?? null,
+    hasLocation: profile.location?.coordinates?.length === 2,
     gender: formValue(gender, profile.gender),
     zodiac: formValue(zodiac, profile.zodiacSign),
     lookingFor: formValue(lookingFor, profile.lookingFor),
@@ -99,4 +102,52 @@ export function editMyProfile(token: string, data: ProfileFormData) {
       interests: data.interests,
     }),
   })
+}
+
+
+export function saveProfilePhotos(token: string, original: ProfilePhoto[], photos: ProfilePhoto[]) {
+  const body = new FormData()
+  body.set('original', JSON.stringify(original.map((photo) => photo.id)))
+
+  let fileIndex = 0
+  const ordered = [...photos.filter((photo) => photo.isPrimary), ...photos.filter((photo) => !photo.isPrimary)]
+  const order = ordered.map((photo) => {
+    if (!photo.file) return photo.id
+    body.append('photos', photo.file)
+    return fileIndex++
+  })
+  body.set('order', JSON.stringify(order))
+  return save('/photos', token, { method: 'PUT', body })
+}
+
+
+export interface PublishedProfileReviews {
+  averageRating: number | null
+  reviewCount: number
+  reviews: { id: string; rating: number; comment?: string; publishedAt: string }[]
+}
+
+export async function loadPublishedProfileReviews(token: string, userId: string): Promise<PublishedProfileReviews> {
+  const response = await fetch(apiUrl + '/profiles/' + encodeURIComponent(userId), {
+    headers: { Authorization: 'Bearer ' + token },
+  })
+  if (!response.ok) throw new Error('No pudimos cargar las reseñas.')
+  const { averageRating, reviewCount, reviews } = await response.json()
+  return { averageRating, reviewCount, reviews }
+}
+
+export async function loadPublicProfile(token: string, userId: string, signal?: AbortSignal) {
+  const response = await fetch(apiUrl + '/profiles/' + encodeURIComponent(userId), {
+    headers: { Authorization: 'Bearer ' + token }, signal,
+  })
+  if (!response.ok) throw new Error('No pudimos cargar el perfil.')
+  const profile: PublishedProfileReviews & {
+    name: string; age: number | null; bio?: string; interests?: string[]; photos?: string[]
+  } = await response.json()
+  const origin = new URL(apiUrl, window.location.origin).origin
+  return {
+    ...profile,
+    interests: profile.interests ?? [],
+    photos: (profile.photos ?? []).map((photo) => new URL(photo, origin).href),
+  }
 }

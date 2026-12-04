@@ -1,7 +1,7 @@
 <template>
   <div class="confirm-page">
     <div class="confirm-card">
-      <img :src="logoUrl" alt="RateM Dating" class="logo-img" />
+      <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="logo-img" />
 
       <section v-if="state === 'checking'" class="state" role="status" aria-live="polite">
         <span class="spinner" aria-hidden="true"></span>
@@ -9,25 +9,6 @@
           <h1>Confirmando tu correo</h1>
           <p>Solo será un momento.</p>
         </div>
-      </section>
-
-      <section v-else-if="state === 'success'" class="state" role="status">
-        <div class="result-icon success">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2.5" />
-            <path d="M3.5 6.5l8.5 6 8.5-6" />
-          </svg>
-        </div>
-        <div class="form-header">
-          <h1>Correo confirmado</h1>
-          <p>
-            Ya confirmamos tu correo. El siguiente paso es verificar tu identidad para terminar de
-            crear tu cuenta.
-          </p>
-        </div>
-        <button type="button" class="btn-primary" @click="router.push(useMocks ? '/verificacion' : '/login')">
-          Continuar
-        </button>
       </section>
 
       <section v-else class="state" role="alert">
@@ -56,10 +37,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import logoUrl from '../assets/logo.png'
+import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import { useAuthStore } from '../stores/auth'
 
-type State = 'checking' | 'success' | 'expired' | 'error'
+type State = 'checking' | 'expired' | 'error'
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
@@ -78,13 +59,17 @@ const confirmEmail = async () => {
   }
   if (useMocks) {
     authStore.setEmailVerified()
-    state.value = 'success'
+    await router.replace('/verificacion')
     return
   }
 
   try {
     const response = await fetch(`${apiUrl}/auth/verify-email?token=${encodeURIComponent(token)}`)
-    state.value = response.ok ? 'success' : response.status === 400 ? 'expired' : 'error'
+    if (response.ok) {
+      await router.replace('/verificacion')
+      return
+    }
+    state.value = response.status === 400 ? 'expired' : 'error'
   } catch {
     state.value = 'error'
   }
@@ -111,7 +96,7 @@ onMounted(confirmEmail)
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 40px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 @media (max-width: 380px) {
@@ -142,7 +127,7 @@ onMounted(confirmEmail)
 .form-header h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
@@ -198,7 +183,7 @@ onMounted(confirmEmail)
   color: #fff;
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.06em;
   cursor: pointer;
 }

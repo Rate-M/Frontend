@@ -160,7 +160,7 @@ Scrum organiza el desarrollo en sprints de 2 semanas que entregan un incremento 
 |---|---|---|
 | RNF-01 | Seguridad | Contraseñas con bcrypt (factor 10 o mayor) y sesión JWT con expiración de 24 h |
 | RNF-02 | Seguridad | HTTPS y límite de 5 intentos por minuto por IP en autenticación (el sexto responde 429) |
-| RNF-03 | Privacidad | No se almacenan imágenes del documento ni de la selfie, solo el veredicto del proveedor |
+| RNF-03 | Privacidad | No se almacenan imágenes del documento ni de la selfie, solo la decisión registrada por Soporte |
 | RNF-04 | Privacidad | La ubicación solo se solicita dentro de la ventana de la cita y no se guarda historial |
 | RNF-05 | Legal | Cumplimiento de la LFPDPPP: aviso, consentimientos separados y revocables, derechos ARCO |
 | RNF-06 | Rendimiento | API con respuesta menor a 500 ms (percentil 95) con 50 usuarios concurrentes |
@@ -696,3 +696,19 @@ El ambiente de pruebas se despliega automáticamente en Vercel al hacer push a `
 - Norton (2025). Ciberdelincuencia en aplicaciones de citas en México.
 - Sumsub, citado en El CEO (2026). Fraudes en aplicaciones de citas en México.
 - GBG (s. f.). Estudio sobre verificación de identidad en aplicaciones de citas (Reino Unido).
+
+## Pruebas locales
+
+Usa Node.js 24. Instala dependencias con `npm ci` y copia `.env.example` a `.env` para configurar la API local.
+
+- `npm test` ejecuta Vitest.
+- `npm run build` comprueba tipos y compila.
+- `npm run test:e2e` ejecuta Playwright contra el backend real y MongoDB efímero. Coloca `ratem-backend` junto a este repositorio y ejecuta `npm ci` en ambos. Instala Chromium con `npx playwright install chromium` o usa Chrome local con `RATEM_E2E_BROWSER=chrome npm run test:e2e`.
+
+El entorno de Playwright crea las cuentas `solicitud@example.test`, `soporte@example.test`, `cita-a@example.test` y `cita-b@example.test` con la contraseña `Pruebas-RateM-2026!`. Estas cuentas existen solo en la base efímera de pruebas. El reporte HTML queda en `playwright-report/` y las capturas en `test-results/`.
+
+La verificación de identidad se solicita desde la app. Soporte coordina la revisión y registra la decisión en **Soporte → Verificaciones**.
+
+### Mapa y catálogo de lugares
+
+La pantalla **Lugares** consulta el catálogo comunitario de la API y muestra el sitio seleccionado en OpenStreetMap, con atribución integrada. Para consultar lugares cercanos, comparte tu ubicación desde **Descubrimiento**. Para añadir un lugar, usa **Proponer un lugar**, escribe la dirección con ciudad, confirma el punto encontrado y envíalo a Soporte. Una vez aprobado, puedes usarlo al invitar a una cita y verificar la asistencia por GPS. En **Nueva cita** también puedes escribir el lugar y confirmar la asistencia manualmente.

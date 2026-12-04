@@ -64,7 +64,7 @@ onUnmounted(() => clearInterval(timer))
   background: var(--rm-accent);
   color: #fff;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   display: flex;
   align-items: center;
   justify-content: center;

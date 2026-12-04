@@ -6,10 +6,12 @@ export interface ChatMessage {
   text: string
   sentAt: number
   status?: 'sent' | 'read'
+  reply?: { messageId: string; from: 'me' | 'them'; text: string }
 }
 
 export interface Conversation {
   id: string
+  otherUserId?: string
   name: string
   photo: string
   online: boolean

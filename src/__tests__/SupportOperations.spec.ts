@@ -11,6 +11,15 @@ afterEach(() => {
 })
 
 it.each(['moderator', 'admin'])('muestra las acciones de cuenta según el rol %s', async (role) => {
+  const dialog = document.createElement('dialog')
+  if (!dialog.showModal) {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true, value(this: HTMLDialogElement) { this.open = true },
+    })
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true, value(this: HTMLDialogElement) { this.open = false },
+    })
+  }
   const pinia = createPinia()
   useAuthStore(pinia).login('jwt', { role })
   const data = { items: [{ _id: 'example', name: 'Alex', role: 'user', status: 'active' }], nextPage: null }

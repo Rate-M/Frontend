@@ -2,7 +2,7 @@
   <div class="public-page">
     <div class="public-card">
       <aside class="profile-side">
-        <img :src="logoUrl" alt="RateM Dating" class="logo-img" />
+        <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="logo-img" />
 
         <button type="button" class="back-btn" @click="router.back()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -373,7 +373,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import logoUrl from '../assets/logo.png'
+import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 
 const MAX_PHOTOS = 6
 const MAX_PHOTO_MB = 5
@@ -864,7 +864,7 @@ onMounted(async () => {
   background: var(--rm-bg);
   border-radius: 28px;
   padding: 40px 32px;
-  box-shadow: 0 1px 2px rgba(20, 18, 20, 0.04), 0 10px 30px rgba(142, 22, 34, 0.08);
+  box-shadow: var(--rm-panel-outline);
 }
 
 .profile-side,
@@ -897,7 +897,7 @@ onMounted(async () => {
   padding: 4px 0;
   font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-accent-dark);
   cursor: pointer;
 }
@@ -961,7 +961,7 @@ onMounted(async () => {
 .name-row h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 34px;
   line-height: 1.1;
 }
@@ -987,14 +987,14 @@ onMounted(async () => {
   border-radius: 999px;
   border: 1px solid var(--rm-border);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-text);
 }
 .rating-pill span {
   color: var(--rm-accent);
 }
 .rating-pill.muted {
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   color: var(--rm-text-muted);
 }
 
@@ -1071,12 +1071,12 @@ onMounted(async () => {
 .block h2 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
   font-size: 24px;
 }
 .count {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-text-muted);
 }
 
@@ -1089,7 +1089,7 @@ onMounted(async () => {
   padding: 8px 4px;
   font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-accent-dark);
   cursor: pointer;
 }
@@ -1122,7 +1122,7 @@ onMounted(async () => {
   background: var(--rm-btn-secondary);
   color: var(--rm-accent-dark);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .chips.editable li {
   padding-right: 6px;
@@ -1164,12 +1164,12 @@ onMounted(async () => {
 .info-item dd {
   margin: 0;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   color: var(--rm-text);
   overflow-wrap: anywhere;
 }
 .info-item dd.muted {
-  font-weight: 500;
+  font-weight: var(--rm-weight-medium);
 }
 
 .edit-form {
@@ -1198,7 +1198,7 @@ onMounted(async () => {
 .field label,
 .field legend {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   letter-spacing: 0.02em;
   padding: 0;
 }
@@ -1277,7 +1277,7 @@ onMounted(async () => {
   border: 1px solid var(--rm-border);
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 600 !important;
+  font-weight: var(--rm-weight-strong) !important;
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s;
 }
@@ -1307,7 +1307,7 @@ onMounted(async () => {
 .btn-secondary {
   border-radius: 999px;
   font-family: var(--font-body);
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1333,7 +1333,7 @@ onMounted(async () => {
   color: var(--rm-text);
 }
 .btn-secondary:hover:not(:disabled) {
-  background: #f3bdb8;
+  background: var(--rm-surface-active);
 }
 .btn-primary:disabled,
 .btn-secondary:disabled {
@@ -1382,7 +1382,7 @@ button:focus-visible,
   border-radius: 18px;
   color: var(--rm-text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
@@ -1399,7 +1399,7 @@ button:focus-visible,
   background: var(--rm-text);
   color: #fff;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .photo-actions {
   position: absolute;
@@ -1465,7 +1465,7 @@ button:focus-visible,
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
 }
 .review-body {
   display: flex;
@@ -1521,7 +1521,7 @@ button:focus-visible,
   background: var(--rm-text);
   color: #fff;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--rm-weight-strong);
   box-shadow: 0 8px 24px rgba(20, 18, 20, 0.25);
 }
 
