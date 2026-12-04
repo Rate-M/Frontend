@@ -11,6 +11,7 @@ export interface ChatInvitation {
   note: string
   status: 'pending' | 'accepted' | 'declined'
   revision: number
+  reviewsComplete?: boolean
   awaitingYourResponse: boolean
 }
 

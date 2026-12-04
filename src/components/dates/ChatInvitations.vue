@@ -69,7 +69,7 @@ async function refresh() {
   try {
     const result = await listInvitations(props.matchId, token, signal)
     if (!signal.aborted && writes === writeCount) {
-      invitations.value = result.invitations
+      invitations.value = result.invitations.filter((entry) => !entry.reviewsComplete)
       serverReportsActive = typeof result.hasActiveInvitation === 'boolean'
       emitActive(result.hasActiveInvitation)
       loadError.value = ''
