@@ -67,7 +67,7 @@ const navigation = [
   { to: '/descubrir', label: 'Descubrir', icon: discoverIcon, routes: ['Discover'] },
   { to: '/chats', label: 'Mensajes', icon: messagesIcon, routes: ['Chats', 'Chat'] },
   { to: '/lugares', label: 'Lugares', icon: placesIcon, routes: ['Places'] },
-  { to: '/citas', label: 'Reseñas', icon: reviewsIcon, routes: ['Dates', 'Review'] },
+  { to: '/citas', label: 'Mis citas', icon: reviewsIcon, routes: ['Dates', 'Review'] },
   { to: '/perfil', label: 'Mi perfil', icon: profileIcon, routes: ['MyProfile', 'ProfileEdit', 'ProfilePhotos'] },
   { to: '/ajustes', label: 'Ajustes', icon: profileIcon, routes: ['Settings'] },
 ]
