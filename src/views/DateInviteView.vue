@@ -37,9 +37,9 @@
       <section class="block">
         <div class="label-row">
           <h2 class="label">Lugar</h2>
-          <router-link v-if="chat.useMocks" to="/lugares" class="map-link">Ver en el mapa</router-link>
+          <router-link to="/lugares" class="map-link">{{ qLugar ? 'Cambiar lugar' : 'Ver en el mapa' }}</router-link>
         </div>
-        <div v-if="!chat.useMocks && !manualEntry" class="chips" role="group" aria-label="Categoría del lugar">
+        <div v-if="!chat.useMocks && !manualEntry && !qLugar" class="chips" role="group" aria-label="Categoría del lugar">
           <button v-for="option in placeCategories" :key="option.value" type="button" class="chip"
             :class="{ active: category === option.value }" :aria-pressed="category === option.value"
             :disabled="sending" @click="category = option.value">
@@ -47,7 +47,7 @@
           </button>
         </div>
         <template v-if="!manualEntry">
-          <p v-if="loadingPlaces" class="place-status" role="status">Buscando lugares cercanos…</p>
+          <p v-if="loadingPlaces" class="place-status" role="status">{{ qLugar ? 'Cargando el lugar…' : 'Buscando lugares cercanos…' }}</p>
           <div v-else-if="placeError" class="place-status">
             <p role="alert">{{ placeError }}</p>
             <button type="button" class="chip" :disabled="sending" @click="placeSearchAttempt++">Reintentar</button>
@@ -74,7 +74,7 @@
           <small>Ambos podrán confirmar su asistencia manualmente después de la cita.</small>
         </label>
         <button v-if="!chat.useMocks" type="button" class="chip" @click="manualEntry = !manualEntry">
-          {{ manualEntry ? 'Buscar lugares cercanos' : 'Escribir el lugar' }}
+          {{ manualEntry ? (qLugar ? 'Usar el lugar elegido' : 'Buscar lugares cercanos') : 'Escribir el lugar' }}
         </button>
       </section>
 
@@ -135,7 +135,7 @@ import { useRoute, useRouter } from 'vue-router'
 import CategoryIcon from '../components/places/CategoryIcon.vue'
 import { useAuthStore } from '../stores/auth'
 import { createInvitation } from '../services/dateInvitations'
-import { loadDatePlaces, type DatePlace } from '../services/datePlaces'
+import { loadCatalogPlace, loadDatePlaces, type DatePlace } from '../services/datePlaces'
 import { useChatStore } from '../stores/chat'
 import { useDatesStore } from '../stores/dates'
 import { places, categoryLabels, getPlace } from '../types/places'
@@ -200,10 +200,12 @@ watch([category, () => auth.token, placeSearchAttempt], async ([selectedCategory
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   try {
-    const nearby = await loadDatePlaces(token, selectedCategory, controller.signal)
+    const choices = qLugar
+      ? [await loadCatalogPlace(token, qLugar, controller.signal)]
+      : await loadDatePlaces(token, selectedCategory, controller.signal)
     if (!controller.signal.aborted) {
-      nearbyPlaces.value = nearby
-      if (nearby.some((place) => place.id === qLugar)) placeId.value = qLugar
+      nearbyPlaces.value = choices
+      if (qLugar) placeId.value = qLugar
     }
   } catch (error) {
     if (!controller.signal.aborted) placeError.value = error instanceof Error ? error.message : 'No pudimos consultar lugares.'

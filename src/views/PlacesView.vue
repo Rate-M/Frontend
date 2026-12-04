@@ -2,11 +2,15 @@
   <div class="places-page">
     <section class="places-list" aria-labelledby="places-title">
       <h1 id="places-title">Lugares para tu cita</h1>
+      <div v-if="!useMocks" class="filters" role="group" aria-label="Zona de búsqueda">
+        <button type="button" class="chip" :aria-pressed="scope === 'catalog'" @click="scope = 'catalog'">Todo el catálogo</button>
+        <button type="button" class="chip" :aria-pressed="scope === 'nearby'" @click="scope = 'nearby'">Cerca de mí</button>
+      </div>
       <label class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
           <circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 4 4" />
         </svg>
-        <input v-model="query" type="search" placeholder="Buscar lugares" aria-label="Buscar lugares" />
+        <input v-model="query" type="search" placeholder="Buscar por nombre, dirección o ciudad" aria-label="Buscar lugares" maxlength="100" />
       </label>
       <div class="filters" role="group" aria-label="Filtrar por tipo de lugar">
         <button v-for="filter in filters" :key="filter.key" type="button" class="chip"
@@ -15,7 +19,7 @@
         </button>
       </div>
 
-      <h2>Sugeridos cerca de ti</h2>
+      <h2>{{ useMocks || scope === 'nearby' ? 'Sugeridos cerca de ti' : 'Lugares del catálogo' }}</h2>
       <p v-if="loading" class="notice" role="status">Buscando lugares…</p>
       <div v-else-if="error" class="notice" role="status">
         <strong>No pudimos cargar los lugares</strong>
@@ -27,15 +31,20 @@
       </p>
       <ul v-else class="results">
         <li v-for="place in results" :key="place.id">
-          <button type="button" class="row" :aria-pressed="place.id === selected?.id" @click="selectedId = place.id">
+          <button type="button" class="row" :aria-pressed="place.id === selected?.id" @click="selectPlace(place.id)">
             <span class="row-icon" aria-hidden="true"><CategoryIcon :category="place.category" :size="20" /></span>
             <span class="row-text">
               <strong>{{ place.name }}</strong>
               <small><span>{{ categoryLabels[place.category] }}</span><template v-if="'distanceKm' in place"> · a {{ place.distanceKm }} km</template></small>
+              <small v-if="place.address">{{ place.address }}</small>
             </span>
           </button>
         </li>
       </ul>
+      <button v-if="!loading && nextCursor" type="button" class="chip" :disabled="paging || catalogQuery !== query.trim()" @click="loadMore">
+        {{ paging ? 'Cargando…' : 'Ver más lugares' }}
+      </button>
+      <p v-if="pageError" class="notice" role="alert">{{ pageError }}</p>
       <router-link v-if="!useMocks && !loading && !results.length" class="chip manual-place" to="/cita/nueva">
         Elegir un lugar manualmente
       </router-link>
@@ -103,7 +112,7 @@
           </div>
         </article>
         <p v-else-if="!mapUrl" class="preview-card preview-status" role="status">
-          {{ loading ? 'Buscando lugares cercanos…' : 'El mapa se centrará cuando compartas tu ubicación o encuentres una dirección.' }}
+          {{ loading ? 'Buscando lugares…' : 'Selecciona un lugar para verlo en el mapa.' }}
         </p>
       </template>
     </section>
@@ -117,7 +126,7 @@ import CategoryIcon from '../components/places/CategoryIcon.vue'
 import { places, categoryLabels } from '../types/places'
 import type { PlaceCategory } from '../types/places'
 import { useAuthStore } from '../stores/auth'
-import { loadDatePlaceArea, openStreetMapLink, proposeDatePlace, searchPlaceAddress, type AddressMatch, type DatePlace } from '../services/datePlaces'
+import { loadDatePlaceArea, loadPlaceCatalog, openStreetMapLink, proposeDatePlace, searchPlaceAddress, type AddressMatch, type DatePlace } from '../services/datePlaces'
 
 const PlacePinEditor = defineAsyncComponent(() => import('../components/places/PlacePinEditor.vue'))
 
@@ -125,40 +134,81 @@ const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 const auth = useAuthStore()
 
 
-const category = ref<PlaceCategory | 'all'>(useMocks ? 'all' : 'cafe')
-const nearby = ref<DatePlace[]>([])
+const scope = ref<'catalog' | 'nearby'>('catalog')
+const category = ref<PlaceCategory | 'all'>('all')
+const loadedPlaces = ref<DatePlace[]>([])
 const areaCenter = ref<DatePlace['coordinates'] | null>(null)
-watch(() => auth.token, () => { areaCenter.value = null })
 const loading = ref(false)
+const paging = ref(false)
 const error = ref('')
+const pageError = ref('')
 const attempt = ref(0)
 const query = ref('')
+const catalogQuery = ref('')
+const nextCursor = ref<string | null>(null)
 const selectedId = ref<string | null>(null)
+let activeRequest: AbortController | undefined
 
-watch([category, () => auth.token, attempt], async ([selectedCategory, token], _, onCleanup) => {
-  if (useMocks || selectedCategory === 'all' || selectedCategory === 'museo') return
-  nearby.value = []
-  error.value = ''
-  loading.value = !!token
-  if (!token) return
+watch(query, (value, _, onCleanup) => {
+  const timeout = setTimeout(() => { catalogQuery.value = value.trim() }, 250)
+  onCleanup(() => clearTimeout(timeout))
+})
 
-  const controller = new AbortController()
-  onCleanup(() => controller.abort())
-  try {
-    const area = await loadDatePlaceArea(token, selectedCategory, controller.signal)
-    if (!controller.signal.aborted) {
-      nearby.value = area.places
-      areaCenter.value = area.coordinates
+watch([scope, category, () => auth.token, attempt, () => scope.value === 'catalog' ? catalogQuery.value : ''],
+  async ([selectedScope, selectedCategory, token, , search], _, onCleanup) => {
+    if (useMocks || selectedCategory === 'museo') return
+    loadedPlaces.value = []
+    areaCenter.value = null
+    selectedId.value = null
+    nextCursor.value = null
+    error.value = pageError.value = ''
+    paging.value = false
+    loading.value = !!token
+    if (!token) return
+
+    const controller = new AbortController()
+    activeRequest = controller
+    onCleanup(() => controller.abort())
+    try {
+      if (selectedScope === 'catalog') {
+        const page = await loadPlaceCatalog(token, selectedCategory, search, controller.signal)
+        if (controller.signal.aborted) return
+        loadedPlaces.value = page.places
+        nextCursor.value = page.nextCursor
+      } else {
+        const area = await loadDatePlaceArea(token, selectedCategory, controller.signal)
+        if (controller.signal.aborted) return
+        loadedPlaces.value = area.places
+        areaCenter.value = area.coordinates
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted) error.value = cause instanceof Error ? cause.message : 'No pudimos consultar lugares.'
+    } finally {
+      if (!controller.signal.aborted) loading.value = false
     }
+  }, { immediate: true })
+
+async function loadMore() {
+  const cursor = nextCursor.value
+  const token = auth.token
+  const controller = activeRequest
+  if (!cursor || !token || !controller || paging.value || scope.value !== 'catalog' || category.value === 'museo') return
+  paging.value = true
+  pageError.value = ''
+  try {
+    const page = await loadPlaceCatalog(token, category.value, catalogQuery.value, controller.signal, cursor)
+    if (controller.signal.aborted) return
+    loadedPlaces.value.push(...page.places)
+    nextCursor.value = page.nextCursor
   } catch (cause) {
-    if (!controller.signal.aborted) error.value = cause instanceof Error ? cause.message : 'No pudimos consultar lugares.'
+    if (!controller.signal.aborted) pageError.value = cause instanceof Error ? cause.message : 'No pudimos cargar más lugares.'
   } finally {
-    if (!controller.signal.aborted) loading.value = false
+    if (!controller.signal.aborted) paging.value = false
   }
-}, { immediate: true })
+}
 
 const filters: { key: PlaceCategory | 'all'; label: string }[] = [
-  ...(useMocks ? [{ key: 'all' as const, label: 'Todos' }] : []),
+  { key: 'all', label: 'Todos' },
   { key: 'cafe', label: 'Café' },
   { key: 'restaurante', label: 'Restaurante' },
   { key: 'parque', label: 'Parque' },
@@ -172,7 +222,7 @@ const matchesQuery = (place: { name: string; address: string }) =>
 const demoResults = computed(() => places
   .filter((place) => (category.value === 'all' || place.category === category.value) && matchesQuery(place))
   .sort((a, b) => a.distanceKm - b.distanceKm))
-const results = computed(() => useMocks ? demoResults.value : nearby.value.filter(matchesQuery))
+const results = computed(() => useMocks ? demoResults.value : scope.value === 'catalog' ? loadedPlaces.value : loadedPlaces.value.filter(matchesQuery))
 const selected = computed(() => results.value.find((place) => place.id === selectedId.value) ?? results.value[0])
 
 const mapUrl = computed(() => {
@@ -206,6 +256,14 @@ const selectedAddress = ref<AddressMatch | null>(null)
 const editingPin = ref(false)
 const preview = ref<HTMLElement | null>(null)
 const adjustPinButton = ref<HTMLButtonElement | null>(null)
+
+async function selectPlace(id: string) {
+  selectedId.value = id
+  if (window.matchMedia('(max-width: 900px)').matches) {
+    await nextTick()
+    preview.value?.scrollIntoView({ block: 'start' })
+  }
+}
 
 async function openPinEditor() {
   editingPin.value = true
@@ -462,7 +520,7 @@ h1 {
 
 @media (max-width: 900px) {
   .places-page { grid-template-columns: minmax(0, 1fr); min-height: auto; }
-  .places-preview { position: relative; height: 340px; min-height: 0; padding: 16px; }
+  .places-preview { position: relative; scroll-margin-top: 60px; height: 340px; min-height: 0; padding: 16px; }
   .places-preview.with-map { height: 400px; padding: 0; }
 }
 </style>
