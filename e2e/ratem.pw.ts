@@ -94,6 +94,17 @@ test('dos personas registran asistencia GPS y publican sus reseñas', async ({ b
     await Promise.all([first, second].map((page) => page.route('https://www.openstreetmap.org/**', (route) => route.abort())))
     for (const [index, page] of [first, second].entries()) {
       await signIn(page, index === 0 ? 'cita-a' : 'cita-b')
+      if (index === 1) {
+        await expect(page).toHaveURL(/\/perfil\/crear$/)
+        await page.locator('input[type=file]').setInputFiles('src/assets/logo.png')
+        await page.getByLabel('Nombre para mostrar').fill('Segunda cuenta de prueba')
+        await page.getByLabel('Fecha de nacimiento').fill('1995-05-01')
+        await page.locator('input[name=pf-looking-for]').first().check()
+        await page.getByRole('group', { name: 'Me interesan' }).getByRole('checkbox').first().check()
+        await page.locator('#pf-terms').check()
+        await page.getByRole('button', { name: 'Crear perfil' }).click()
+        await expect(page.getByRole('heading', { name: '¡Tu perfil está listo!' })).toBeVisible()
+      }
       if (index === 0) {
         await page.goto('/lugares', { waitUntil: 'domcontentloaded' })
         await page.getByRole('button', { name: 'Cerca de mí' }).click()
