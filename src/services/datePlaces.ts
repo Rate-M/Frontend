@@ -13,6 +13,10 @@ export interface DatePlace {
 }
 
 export async function loadDatePlaces(token: string, category: SearchCategory, signal: AbortSignal): Promise<DatePlace[]> {
+  return (await loadDatePlaceArea(token, category, signal)).places
+}
+
+export async function loadDatePlaceArea(token: string, category: SearchCategory, signal: AbortSignal) {
   async function get<T>(path: string): Promise<T> {
     const response = await fetch(apiUrl + path, {
       headers: { Authorization: 'Bearer ' + token }, signal,
@@ -35,13 +39,14 @@ export async function loadDatePlaces(token: string, category: SearchCategory, si
     address: string
     location: { coordinates: [number, number] }
   }[] }>('/places/community?' + query)
-  return places.map((place) => ({
+  const nearby = places.map((place) => ({
     id: place._id,
     name: place.name,
     category: place.category,
     address: place.address,
     coordinates: place.location.coordinates,
   }))
+  return { coordinates, places: nearby }
 }
 
 export interface AddressMatch {

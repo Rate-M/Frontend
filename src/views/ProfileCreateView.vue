@@ -3,18 +3,26 @@
     <div class="profile-card">
       <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="logo-img" />
 
-      <div class="form-header">
-        <h1>Crea tu perfil</h1>
-        <p>Cuéntanos quién eres para empezar a conocer gente</p>
-      </div>
-
-      <p v-if="formError" class="form-alert" role="alert">{{ formError }}</p>
-
-      <ProfileForm v-if="!created" mode="create" :loading="loading" :show-mock-fields="useMocks" @submit="handleCreate" />
-      <section v-else aria-label="Preferencias pendientes">
-        <p>Tu perfil ya está guardado. Falta guardar tus preferencias de descubrimiento.</p>
-        <button type="button" :disabled="loading" @click="retryPreferences">Guardar preferencias</button>
+      <section v-if="complete" class="profile-ready" aria-labelledby="profile-ready-title">
+        <span class="ready-icon" aria-hidden="true">✓</span>
+        <h1 id="profile-ready-title">¡Tu perfil está listo!</h1>
+        <RouterLink class="ready-link" to="/descubrir">Ir a Descubrir</RouterLink>
+        <RouterLink to="/perfil">Ver mi perfil</RouterLink>
       </section>
+      <template v-else>
+        <div class="form-header">
+          <h1>Crea tu perfil</h1>
+          <p>Cuéntanos quién eres para empezar a conocer gente</p>
+        </div>
+
+        <p v-if="formError" class="form-alert" role="alert">{{ formError }}</p>
+
+        <ProfileForm v-if="!created" mode="create" :loading="loading" :show-mock-fields="useMocks" @submit="handleCreate" />
+        <section v-else aria-label="Preferencias pendientes">
+          <p>Tu perfil ya está guardado. Falta guardar tus preferencias de descubrimiento.</p>
+          <button type="button" :disabled="loading" @click="retryPreferences">Guardar preferencias</button>
+        </section>
+      </template>
     </div>
   </div>
 </template>
@@ -32,6 +40,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 const loading = ref(false)
+const complete = ref(false)
 const formError = ref('')
 const created = ref<ProfileFormData | null>(null)
 
@@ -52,7 +61,7 @@ const finish = async (data: ProfileFormData) => {
       }
       await saveProfilePreferences(auth.token, data)
     }
-    await router.push('/descubrir')
+    complete.value = true
   } catch (error) {
     formError.value = error instanceof Error ? error.message : 'No pudimos guardar tu perfil.'
   } finally {
@@ -67,6 +76,9 @@ const retryPreferences = () => {
 </script>
 
 <style scoped>
+.profile-ready { display: grid; justify-items: center; gap: 18px; text-align: center; }
+.ready-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--rm-surface-active); color: var(--rm-accent); font-size: 24px; }
+.ready-link { padding: 12px 20px; border-radius: 999px; background: var(--rm-text); color: white; text-decoration: none; }
 .profile-page {
   min-height: 100vh;
   display: flex;

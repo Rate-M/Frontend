@@ -1,5 +1,5 @@
 
-const PROHIBITED = new Set([
+const prohibitedTerms = [
   'idiota',
   'estupido',
   'estupida',
@@ -21,7 +21,7 @@ const PROHIBITED = new Set([
   'chingar',
   'verga',
   'zorra'
-])
+]
 
 const LEET: Record<string, string> = {
   '0': 'o',
@@ -34,7 +34,7 @@ const LEET: Record<string, string> = {
   $: 's'
 }
 
-const WORD = /[\p{L}\p{N}@$]+/gu
+const WORD = /[\p{L}\p{M}\p{N}@$]+/gu
 
 const normalize = (word: string) =>
   word
@@ -43,6 +43,8 @@ const normalize = (word: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[013457@$]/g, (ch) => LEET[ch] ?? ch)
     .replace(/(.)\1+/g, '$1')
+
+const PROHIBITED = new Set(prohibitedTerms.map(normalize))
 
 const isProhibited = (word: string) => {
   const n = normalize(word)

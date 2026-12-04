@@ -5,6 +5,11 @@
         <h1 class="desktop-title">Descubrir</h1>
         <div class="top-actions">
           <NotificationBell class="top-bell" />
+          <button type="button" class="icon-btn" aria-label="Filtros" title="Filtros" :disabled="saving || !!leaving" @click="openFilters">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" /><circle cx="9" cy="7" r="2" fill="var(--rm-bg)" /><circle cx="15" cy="12" r="2" fill="var(--rm-bg)" /><circle cx="10" cy="17" r="2" fill="var(--rm-bg)" />
+            </svg>
+          </button>
           
           <router-link to="/lugares" class="icon-btn" aria-label="Lugares para citas">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -86,10 +91,26 @@
         <h1>{{ error ? 'No se pudieron cargar los perfiles' : 'Por hoy es todo' }}</h1>
         <p v-if="!error">Ya viste todos los perfiles cerca de ti. Vuelve más tarde para conocer a más personas.</p>
         <button type="button" class="btn-primary" @click="restart">{{ useMocks ? 'Volver a empezar' : 'Actualizar perfiles' }}</button>
-        <router-link to="/ajustes" class="btn-secondary">Ajustar mis preferencias</router-link>
+        <router-link to="/ajustes" class="btn-secondary">Abrir ajustes</router-link>
       </section>
     </div>
 
+    <dialog ref="filtersDialog" class="filters-dialog" aria-labelledby="discover-filters" @cancel="preventFilterCancel">
+      <form @submit.prevent="applyFilters">
+        <h2 id="discover-filters">Filtros</h2>
+        <p v-if="filterError" role="alert">{{ filterError }}</p>
+        <p v-if="filterBusy && !preferences" role="status">Cargando preferencias…</p>
+        <fieldset v-if="preferences" :disabled="filterBusy">
+          <label>Edad mínima <input v-model.number="preferences.ageMin" type="number" min="18" max="99" required /></label>
+          <label>Edad máxima <input v-model.number="preferences.ageMax" type="number" min="18" max="99" required /></label>
+          <label>Distancia máxima (km) <input v-model.number="preferences.maxDistanceKm" type="number" min="1" max="150" required /></label>
+        </fieldset>
+        <div class="filter-actions">
+          <button type="button" class="btn-secondary" :disabled="filterBusy" @click="filtersDialog?.close()">Cerrar</button>
+          <button v-if="preferences" type="submit" class="btn-primary" :disabled="filterBusy">Aplicar filtros</button>
+        </div>
+      </form>
+    </dialog>
     <MatchModal v-if="matched" :profile="matched" @close="matched = null" />
   </div>
 </template>
@@ -99,6 +120,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import ProfileCard from '../components/discover/ProfileCard.vue'
 import MatchModal from '../components/discover/MatchModal.vue'
 import NotificationBell from '../components/notifications/NotificationBell.vue'
+import { loadMyProfile, saveProfilePreferences } from '../services/profiles'
 import { useAuthStore } from '../stores/auth'
 import { DiscoveryError, loadDiscovery, saveSwipe, shareDiscoveryLocation } from '../services/discovery'
 import { useNotificationsStore } from '../stores/notifications'
@@ -126,6 +148,66 @@ const profiles = ref<DiscoverProfile[]>(useMocks ? [...mockProfiles] : [])
 const currentIndex = ref(0)
 const leaving = ref<'like' | 'pass' | null>(null)
 const matched = ref<DiscoverProfile | null>(null)
+
+const filtersDialog = ref<HTMLDialogElement | null>(null)
+const preferences = ref<{ ageMin: number; ageMax: number; maxDistanceKm: number } | null>(null)
+const filterBusy = ref(false)
+const filterError = ref('')
+
+async function openFilters() {
+  if (filterBusy.value || filtersDialog.value?.open) return
+  filterError.value = ''
+  filtersDialog.value?.showModal()
+  if (useMocks) {
+    preferences.value ??= { ageMin: 18, ageMax: 99, maxDistanceKm: 150 }
+    return
+  }
+  preferences.value = null
+  if (!auth.token) {
+    filterError.value = 'Inicia sesión para usar los filtros.'
+    return
+  }
+  filterBusy.value = true
+  try {
+    const { ageMin, ageMax, maxDistanceKm } = await loadMyProfile(auth.token)
+    preferences.value = { ageMin, ageMax, maxDistanceKm }
+  } catch (cause) {
+    filterError.value = cause instanceof Error ? cause.message : 'No pudimos cargar tus preferencias.'
+  } finally {
+    filterBusy.value = false
+  }
+}
+
+async function applyFilters() {
+  if (!preferences.value || filterBusy.value) return
+  const { ageMin, ageMax, maxDistanceKm } = preferences.value
+  if (ageMin > ageMax) {
+    filterError.value = 'La edad mínima debe ser menor o igual a la edad máxima.'
+    return
+  }
+  filterError.value = ''
+  filterBusy.value = true
+  try {
+    if (useMocks) {
+      profiles.value = mockProfiles.filter((profile) =>
+        profile.age >= ageMin && profile.age <= ageMax && profile.distanceKm <= maxDistanceKm)
+      currentIndex.value = 0
+    } else {
+      if (!auth.token) throw new Error('Inicia sesión para usar los filtros.')
+      await saveProfilePreferences(auth.token, { ageMin, ageMax, maxDistanceKm })
+      await refresh()
+    }
+    filtersDialog.value?.close()
+  } catch (cause) {
+    filterError.value = cause instanceof Error ? cause.message : 'No pudimos guardar tus preferencias.'
+  } finally {
+    filterBusy.value = false
+  }
+}
+
+function preventFilterCancel(event: Event) {
+  if (filterBusy.value) event.preventDefault()
+}
 
 function removeBlockedProfile() {
   profiles.value.splice(currentIndex.value, 1)
@@ -244,7 +326,7 @@ const onKey = (e: KeyboardEvent) => {
     matched.value = null
     return
   }
-  if (matched.value) return
+  if (matched.value || filtersDialog.value?.open) return
   if (e.key === 'ArrowRight') act('like')
   if (e.key === 'ArrowLeft') act('pass')
 }
@@ -261,6 +343,16 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.filters-dialog {
+  width: min(440px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: auto;
+  padding: 24px; border: 1px solid var(--rm-border); border-radius: 18px; color: var(--rm-text);
+}
+.filters-dialog::backdrop { background: #14121470; }
+.filters-dialog form, .filters-dialog fieldset, .filters-dialog label { display: grid; gap: 10px; }
+.filters-dialog fieldset { border: 0; min-width: 0; }
+.filters-dialog input { width: 100%; padding: 8px 12px; border: 1px solid var(--rm-border); border-radius: 8px; font: inherit; }
+.filter-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+
 .discover-page {
   min-height: 100dvh;
   display: flex;

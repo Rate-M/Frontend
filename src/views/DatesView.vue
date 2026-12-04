@@ -27,16 +27,26 @@
         <button type="button" class="tab" :disabled="loading" @click="refresh">Reintentar</button>
       </div>
       <ul v-if="!useMocks && remoteList.length" class="list">
-        <li v-for="{ invitation, match } in remoteList" :key="invitation.id">
-          <router-link :to="{ name: 'Chat', params: { id: match.id } }">
-            {{ match.name }} · {{ formatDateTime(Date.parse(invitation.startsAt)) }}
-          </router-link>
-          <p v-if="invitation.manualPlace">{{ invitation.manualPlace }}</p>
-          <a v-if="invitation.placeCoordinates" :href="openStreetMapLink(invitation.placeCoordinates)" target="_blank" rel="noopener">
-            {{ invitation.placeName }} · Ver mapa
-          </a>
-          <p v-if="invitation.note">{{ invitation.note }}</p>
-          <DateCheckin v-if="invitation.status === 'accepted'" :match-id="match.id" :invitation-id="invitation.id" />
+        <li v-for="{ invitation, match } in remoteList" :key="invitation.id" class="appointment">
+          <div class="appointment-head">
+            <img v-if="match.photo" class="appointment-photo" :src="match.photo" alt="" />
+            <div class="appointment-person">
+              <h2>{{ match.name }}</h2>
+              <time :datetime="invitation.startsAt">{{ formatDateTime(Date.parse(invitation.startsAt)) }}</time>
+            </div>
+          </div>
+          <p v-if="invitation.placeName || invitation.manualPlace" class="appointment-place">
+            {{ invitation.placeName || invitation.manualPlace }}
+          </p>
+          <p v-if="invitation.note" class="appointment-note">{{ invitation.note }}</p>
+          <div class="appointment-actions">
+            <router-link :to="{ name: 'Chat', params: { id: match.id } }">Abrir chat</router-link>
+            <a v-if="invitation.placeCoordinates" :href="openStreetMapLink(invitation.placeCoordinates)"
+              target="_blank" rel="noopener">Ver mapa</a>
+          </div>
+          <div v-if="invitation.status === 'accepted'" class="appointment-attendance">
+            <DateCheckin :match-id="match.id" :invitation-id="invitation.id" />
+          </div>
         </li>
       </ul>
       <ul v-else-if="useMocks && list.length" class="list">
@@ -80,7 +90,7 @@ const dates = useMocks ? useDatesStore() : undefined
 const auth = useAuthStore()
 const loading = ref(false)
 const loadError = ref('')
-const entries = ref<{ invitation: ChatInvitation; match: { id: string; name: string } }[]>([])
+const entries = ref<{ invitation: ChatInvitation; match: { id: string; name: string; photo?: string } }[]>([])
 let request: AbortController | undefined
 
 async function refresh() {
@@ -252,6 +262,35 @@ const emptyText = computed(() => emptyMessages[tab.value])
   flex-direction: column;
   gap: 12px;
 }
+
+.appointment {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  padding: clamp(14px, 2.2vw, 22px);
+  border: 1px solid var(--rm-border);
+  border-radius: 18px;
+  background: var(--rm-bg);
+  overflow-wrap: anywhere;
+}
+.appointment-head { display: flex; align-items: center; gap: 12px; }
+.appointment-photo { width: 44px; height: 44px; flex: none; object-fit: cover; border-radius: 50%; }
+.appointment-person { min-width: 0; display: grid; gap: 3px; }
+.appointment-person h2 { margin: 0; font: var(--rm-weight-strong) 20px var(--font-heading); }
+.appointment-person time, .appointment-note { color: var(--rm-text-secondary); font-size: 13px; }
+.appointment-place, .appointment-note { margin: 0; }
+.appointment-place { font-weight: var(--rm-weight-strong); }
+.appointment-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.appointment-actions a {
+  padding: 7px 12px;
+  border: 1px solid var(--rm-border);
+  border-radius: 999px;
+  color: var(--rm-text);
+  font-size: 13px;
+  text-decoration: none;
+}
+.appointment-actions a:hover { border-color: var(--rm-accent); color: var(--rm-accent-dark); }
+.appointment-attendance { border-top: 1px solid var(--rm-border); padding-top: 10px; font-size: 13px; }
 
 .empty {
   display: flex;

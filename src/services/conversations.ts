@@ -59,25 +59,33 @@ export function messageFromApi(message: ApiMessage, userId: string): ChatMessage
   }
 }
 
+export async function loadMatchProfile(otherId: string, token: string, signal: AbortSignal) {
+  const profile = await get<{ name: string; photos: string[] }>(
+    '/profiles/' + encodeURIComponent(otherId), token, signal,
+  )
+  const photo = profile.photos?.[0]
+  return {
+    name: profile.name,
+    photo: photo ? new URL(photo, new URL(apiUrl, window.location.origin).origin).href : undefined,
+  }
+}
+
 export async function loadConversations(token: string, userId: string, signal: AbortSignal): Promise<Conversation[]> {
   const [matches, active] = await Promise.all([
     allPages('/matches', token, signal, (page) => page.matches as Match[]),
     allPages('/conversations', token, signal, (page) => page.conversations as ActiveConversation[]),
   ])
   const byMatch = new Map(active.map((conversation) => [conversation.id, conversation]))
-  const apiOrigin = new URL(apiUrl, window.location.origin).origin
   return Promise.all(matches.map(async (match): Promise<Conversation> => {
     const conversation = byMatch.get(match.id)
     const otherId = conversation?.otherUserId ?? match.users.find((id) => id !== userId)
     const profile = otherId
-      ? await get<{ name: string; photos: string[] }>('/profiles/' + encodeURIComponent(otherId), token, signal).catch(() => null)
+      ? await loadMatchProfile(otherId, token, signal).catch(() => null)
       : null
     const name = profile?.name || 'Tu match'
     return {
       id: match.id, otherUserId: otherId, name, online: false, unread: 0,
-      photo: profile?.photos[0]
-        ? new URL(profile.photos[0], apiOrigin).href
-        : placeholderPhoto('Match', '#B3202E', '#F8D5D2'),
+      photo: profile?.photo ?? placeholderPhoto('Match', '#B3202E', '#F8D5D2'),
       messages: conversation ? [messageFromApi(conversation.lastMessage, userId)] : [],
       streakDays: conversation?.streakDays ?? 0,
     }

@@ -12,6 +12,8 @@ export class UnauthorizedError extends Error {
   }
 }
 
+export class AccountSuspendedError extends Error {}
+
 export function getToken(): string | null {
   return localStorage.getItem('token')
 }
@@ -43,6 +45,12 @@ export async function getCurrentVerification(token: string): Promise<Verificatio
     cache: 'no-store',
   })
   if (response.status === 401) throw new UnauthorizedError()
+  if (response.status === 403) {
+    const details = await response.json().catch(() => null)
+    if (details?.code === 'ACCOUNT_SUSPENDED') {
+      throw new AccountSuspendedError(details.message ?? 'Tu cuenta está suspendida.')
+    }
+  }
   if (!response.ok) throw new Error('No pudimos consultar tu verificación.')
   return normalize((await response.json()).status)
 }

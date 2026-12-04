@@ -116,9 +116,22 @@
             <p v-if="entry.note">{{ entry.note }}</p>
           </li></ul>
         </section>
+        <section class="reported-account" aria-labelledby="reported-account-title">
+          <h3 id="reported-account-title">Cuenta reportada</h3>
+          <p><strong>{{ detail.reportedUserName || 'Sin nombre de perfil' }}</strong></p>
+          <dl>
+            <div><dt>ID de usuario</dt><dd><code>{{ detail.reportedUser }}</code></dd></div>
+            <template v-if="detail.reportedAccount">
+              <div><dt>Correo</dt><dd>{{ detail.reportedAccount.email }}</dd></div>
+              <div><dt>Estado</dt><dd>{{ accountStatusLabels[detail.reportedAccount.status] }}</dd></div>
+              <div><dt>Verificación</dt><dd>{{ verificationLabels[detail.reportedAccount.verificationStatus] ?? 'Sin estado' }}</dd></div>
+              <div><dt>Fecha de registro</dt><dd>{{ date(detail.reportedAccount.createdAt) }}</dd></div>
+              <div><dt>Reportes previos</dt><dd>{{ detail.reportedAccount.priorReports }}</dd></div>
+            </template>
+          </dl>
+          <p v-if="!detail.reportedAccount">Los datos de esta cuenta no están disponibles.</p>
+        </section>
         <form v-if="!detail.sanction" class="decision sanction" @submit.prevent="sanction">
-          <h3>Cuenta reportada</h3>
-          <p>{{ detail.reportedUserName || detail.reportedUser }}</p>
           <label>Acción
             <select v-model="sanctionAction">
               <option value="warn">Registrar advertencia</option>
@@ -204,6 +217,8 @@ const metrics = computed(() => [
 ])
 const totalLabel = computed(() => result.value ? ' · ' + Object.values(result.value.typeCounts).reduce((a, b) => a + b, 0) : '')
 const formatter = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short' })
+const accountStatusLabels = { active: 'Activa', watch: 'En observación', suspended: 'Suspendida' }
+const verificationLabels: Record<string, string> = { pending: 'Pendiente', approved: 'Aprobada', rejected: 'Rechazada' }
 const date = (value: string) => formatter.format(new Date(value))
 const selectType = (type: ReportType | '') => { selectedType.value = type; page.value = 1 }
 const navigate = (item: NavigationItem) => {
@@ -341,20 +356,34 @@ onUnmounted(() => detailRequest?.abort())
 
 <style scoped>
 .support { display:grid; grid-template-columns: 220px minmax(0,1fr); min-height:100dvh; font:14px/1.5 var(--font-body); }
-.sidebar { display:flex; align-items:center; flex-direction:column; gap:14px; padding:20px 16px; border-right:1px solid var(--rm-border); }
-.support-brand { display:grid; justify-items:center; gap:14px; }
+.sidebar {
+  position:fixed;
+  inset:0 auto 0 0;
+  z-index:8;
+  width:220px;
+  background:var(--rm-bg);
+  box-sizing:border-box;
+  height:100dvh;
+  display:flex;
+  align-items:center;
+  flex-direction:column;
+  gap:14px;
+  padding:20px 16px;
+  border-right:1px solid var(--rm-border);
+}
+.support-brand { flex-shrink:0; display:grid; justify-items:center; gap:14px; }
 .brand { width:150px; height:auto; }
 .section-picker { display:none; }
 .support-label { border:1px solid; border-radius:999px; padding:4px 16px; font-size:11px; font-weight:var(--rm-weight-heading); text-transform:uppercase; letter-spacing:.18em; }
-.sidebar nav { width:100%; display:grid; gap:4px; margin-top:16px; }
+.sidebar nav { width:100%; min-height:0; overflow-y:auto; display:grid; gap:4px; margin-top:16px; }
 .sidebar nav button { display:flex; align-items:center; gap:12px; text-align:left; border:0; border-radius:30px; padding:10px 14px; background:transparent; }
 .sidebar nav button img { width:18px; height:18px; flex:none; }
 .sidebar nav button span:nth-child(2) { flex:1; }
 .sidebar nav button.selected { background:var(--rm-accent); color:white; }
 .sidebar nav button:disabled { opacity:.5; }
 .selected img { filter:brightness(0) invert(1); }
-.sign-out { margin-top:auto; align-self:center; }
-.workspace { padding:clamp(18px,3.3vw,48px); min-width:0; }
+.sign-out { margin-top:auto; align-self:center; flex-shrink:0; }
+.workspace { grid-column:2; padding:clamp(18px,3.3vw,48px); min-width:0; }
 .header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; }
 h1, h2, dd { font-family:var(--font-heading); }
 h1 { font-size:44px; line-height:1.15; }
@@ -405,11 +434,21 @@ dialog::backdrop { background:#14121470; }
 dialog p, blockquote, .audit, .decision { margin-top:12px; overflow-wrap:anywhere; }
 blockquote { padding:10px; border-left:3px solid var(--rm-accent); }
 .audit ul { padding-left:20px; }
+.reported-account { margin-top: 14px; padding: 14px; background: var(--rm-surface-muted); border-radius: 12px; }
+.reported-account p { margin-top: 6px; }
+.reported-account dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px 14px; margin-top: 10px; }
+.reported-account dl > div { min-width: 0; }
+.reported-account dt { font-size: 12px; }
+.reported-account dd { margin: 2px 0 0; font: inherit; overflow-wrap: anywhere; }
 .decision textarea { display:block; width:100%; resize:vertical; margin:6px 0 10px; padding:8px; border:1px solid var(--rm-border); border-radius:8px; font:inherit; }
 .detail-actions button:last-child { background:var(--rm-accent); color:white; }
 @media (max-width: 820px) {
   .support { grid-template-columns:minmax(0,1fr); align-content:start; }
   .sidebar {
+    position:sticky;
+    inset:0 auto auto;
+    width:auto;
+    height:auto;
     display:grid;
     grid-template-columns:minmax(0,1fr);
     gap:10px;
@@ -433,7 +472,7 @@ blockquote { padding:10px; border-left:3px solid var(--rm-accent); }
     background:white url('../assets/support/chevron-down.svg') right 12px center / 12px no-repeat;
   }
   .sign-out { display:none; }
-  .workspace { padding:20px 16px; }
+  .workspace { grid-column:1; padding:20px 16px; }
   h1 { font-size:30px; font-weight:var(--rm-weight-medium); }
   .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:16px 0; }
   .metrics div { padding:10px 12px; }

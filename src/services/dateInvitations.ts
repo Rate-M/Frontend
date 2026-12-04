@@ -11,6 +11,7 @@ export interface ChatInvitation {
   note: string
   status: 'pending' | 'accepted' | 'declined'
   revision: number
+  reviewsComplete?: boolean
   awaitingYourResponse: boolean
 }
 
@@ -39,7 +40,7 @@ async function request<T>(matchId: string, token: string, signal: AbortSignal, i
 }
 
 export function listInvitations(matchId: string, token: string, signal: AbortSignal) {
-  return request<{ invitations: ChatInvitation[] }>(matchId, token, signal)
+  return request<{ invitations: ChatInvitation[]; hasActiveInvitation?: boolean }>(matchId, token, signal)
 }
 
 export function respondToInvitation(matchId: string, token: string, signal: AbortSignal, id: string, body: InvitationResponse) {

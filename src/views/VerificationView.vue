@@ -3,7 +3,7 @@
     <div class="verify-card">
       <img :src="logoUrl" alt="Rate&amp;Rated Dating" class="logo-img" />
 
-      <div v-if="showProgress" class="progress">
+      <div v-if="showProgress && !suspensionMessage" class="progress">
         <span class="progress-text">Paso {{ stepIndex + 1 }} de {{ flow.length }}</span>
         <div
           class="progress-bar"
@@ -16,7 +16,16 @@
         </div>
       </div>
 
-      <section v-if="step === 'entry'" class="step">
+      <section v-if="suspensionMessage" class="step">
+        <div class="form-header">
+          <h1>Cuenta suspendida</h1>
+          <p role="alert">{{ suspensionMessage }}</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn-primary" @click="leaveSuspendedAccount">Cerrar sesión</button>
+        </div>
+      </section>
+      <section v-else-if="step === 'entry'" class="step">
         <div class="form-header">
           <h1>{{ status === 'approved' ? 'Identidad verificada' : 'Verifica tu identidad' }}</h1>
           <p v-if="!authStore.token">Inicia sesión para continuar con la verificación de tu identidad.</p>
@@ -305,7 +314,7 @@ import type { CaptureSlot, DocumentType, VerificationStatus } from '../types/ver
 import { mockVerificationStorage } from '../services/mockVerificationStorage'
 import { useVerificationStore } from '../stores/verification'
 import { useAuthStore } from '../stores/auth'
-import { getCurrentVerification, requestIdentityVerification, UnauthorizedError } from '../services/verification.services'
+import { getCurrentVerification, requestIdentityVerification, UnauthorizedError, AccountSuspendedError } from '../services/verification.services'
 import { LEGAL_VERSIONS } from '../legal/versions'
 
 type Step = 'consent' | 'document' | 'front' | 'back' | 'selfie' | 'review' | 'processing' | 'result' | 'entry'
@@ -330,6 +339,7 @@ const consentChecked = ref(false)
 const consentError = ref('')
 const checking = ref(false)
 const statusMessage = ref('')
+const suspensionMessage = ref('')
 const statusLoadError = ref(false)
 const showTimeline = ref(false)
 let refreshingStatus = false
@@ -435,9 +445,15 @@ const checkStatus = async (background = false) => {
 
   try {
     status.value = await getCurrentVerification(token)
+    suspensionMessage.value = ''
     statusLoadError.value = false
     statusMessage.value = ''
   } catch (error) {
+    if (error instanceof AccountSuspendedError) {
+      suspensionMessage.value = error.message
+      showTimeline.value = false
+      return
+    }
     if (error instanceof UnauthorizedError) {
       authStore.logout()
       return
@@ -448,6 +464,11 @@ const checkStatus = async (background = false) => {
     refreshingStatus = false
     if (!background) checking.value = false
   }
+}
+
+function leaveSuspendedAccount() {
+  authStore.logout()
+  void router.replace('/login')
 }
 
 function showProgressTimeline() {

@@ -67,7 +67,7 @@ const navigation = [
   { to: '/descubrir', label: 'Descubrir', icon: discoverIcon, routes: ['Discover'] },
   { to: '/chats', label: 'Mensajes', icon: messagesIcon, routes: ['Chats', 'Chat'] },
   { to: '/lugares', label: 'Lugares', icon: placesIcon, routes: ['Places'] },
-  { to: '/citas', label: 'Reseñas', icon: reviewsIcon, routes: ['Dates', 'Review'] },
+  { to: '/citas', label: 'Mis citas', icon: reviewsIcon, routes: ['Dates', 'Review'] },
   { to: '/perfil', label: 'Mi perfil', icon: profileIcon, routes: ['MyProfile', 'ProfileEdit', 'ProfilePhotos'] },
   { to: '/ajustes', label: 'Ajustes', icon: profileIcon, routes: ['Settings'] },
 ]
@@ -87,6 +87,11 @@ nav a.selected img { filter: brightness(0) invert(1); }
 .sign-out { align-self: center; min-height: 44px; padding: 7px 14px; border: 1px solid var(--rm-text); border-radius: 999px; background: white; color: var(--rm-text); font: inherit; cursor: pointer; }
 small { display: block; color: #6e6668; font-size: 12px; }
 .initials { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 50%; color: #fff; background: #b91f32; font-family: var(--font-heading); }
+@media (min-width: 901px) {
+  .sidebar { gap: clamp(8px, 4dvh, 40px); }
+  .logo, .account, .sign-out { flex-shrink: 0; }
+  nav { min-height: 0; overflow-y: auto; }
+}
 @media (max-width: 900px) {
   .sidebar { width: 100%; align-items: center; border-right: 0; border-bottom: 1px solid #ece4e2; gap: 12px; padding: 0 8px; }
   nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding-block: 6px; }

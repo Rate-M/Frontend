@@ -2,13 +2,14 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { placeholderPhoto } from '../types/discover'
 import type { DiscoverProfile } from '../types/discover'
+import { loadMatchProfile } from '../services/conversations'
 import { useAuthStore } from './auth'
 
 const apiUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api').replace(/\/$/, '')
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
 interface PendingPage {
-  notifications: { id: string; createdAt: string }[]
+  notifications: { id: string; createdAt: string; matchId?: string; otherUserId?: string }[]
   nextCursor: string | null
 }
 
@@ -18,6 +19,7 @@ export interface AppNotification {
   title: string
   text: string
   avatar?: string
+  matchId?: string
   createdAt: number
   read: boolean
 }
@@ -81,14 +83,22 @@ export const useNotificationsStore = defineStore('notifications', () => {
         })
         if (!response.ok) throw new Error()
         const page = await response.json() as PendingPage
-        pending.push(...page.notifications.map((notice): AppNotification => ({
-          id: notice.id,
-          type: 'match',
-          title: '¡Nuevo match!',
-          text: 'Tú y otra persona se dieron me gusta.',
-          createdAt: Date.parse(notice.createdAt),
-          read: false,
-        })))
+        const notifications = await Promise.all(page.notifications.map(async (notice): Promise<AppNotification> => {
+          const profile = notice.otherUserId
+            ? await loadMatchProfile(notice.otherUserId, token, controller.signal).catch(() => null)
+            : null
+          return {
+            id: notice.id,
+            type: 'match',
+            title: profile?.name ? `¡Hiciste match con ${profile.name}!` : '¡Nuevo match!',
+            text: profile?.name ? 'Se dieron me gusta mutuamente.' : 'Tú y otra persona se dieron me gusta.',
+            avatar: profile?.photo,
+            matchId: notice.matchId,
+            createdAt: Date.parse(notice.createdAt),
+            read: false,
+          }
+        }))
+        pending.push(...notifications)
         before = page.nextCursor
       } while (before && !controller.signal.aborted)
       if (!controller.signal.aborted) items.value = pending

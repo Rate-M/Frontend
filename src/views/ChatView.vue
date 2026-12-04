@@ -64,9 +64,9 @@
         </div>
       </header>
 
-      <StreakBanner :conversation-id="conv.id" :toolbar-target="streakToolbar" />
+      <StreakBanner :conversation-id="conv.id" :toolbar-target="streakToolbar" :invite-blocked="activeInvitation" />
       <DateInvitations v-if="store.useMocks" :conversation-id="conv.id" />
-      <ChatInvitations v-else :match-id="conv.id" />
+      <ChatInvitations v-else :match-id="conv.id" @active="activeInvitation = $event" />
       <div ref="listEl" class="messages" aria-live="polite">
         <div v-if="!conv.messages.length" class="icebreaker">
           <img :src="conv.photo" alt="" class="ice-avatar" />
@@ -287,6 +287,7 @@ watch(favoritesKey, (key) => {
 
 const listEl = ref<HTMLElement | null>(null)
 const menuOpen = ref(false)
+const activeInvitation = ref(false)
 const streakToolbar = ref<HTMLElement | null>(null)
 const profileReportControl = ref<InstanceType<typeof ReportButton> | null>(null)
 

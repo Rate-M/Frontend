@@ -83,6 +83,7 @@
         <header><h2 id="account-title">Cuenta</h2></header>
         <div class="setting-row"><h3>Correo electrónico</h3><span>{{ auth.user?.email }}</span></div>
         <div class="setting-row"><h3>Contraseña</h3><RouterLink class="pill secondary" :to="{ name: 'ForgotPassword' }">Restablecer</RouterLink></div>
+        <AuthenticatorSettings />
         <div class="setting-row"><h3>Mi perfil</h3><RouterLink class="pill secondary" to="/perfil">Ver perfil</RouterLink></div>
         <div class="setting-row"><h3>Eliminar cuenta</h3><button type="button" class="pill secondary" @click="openDeletion">Solicitar eliminación</button></div>
         <div class="setting-row"><h3>Sesión</h3><button type="button" class="pill secondary" :disabled="busy !== null" @click="signOut">Cerrar sesión</button></div>
@@ -117,6 +118,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import AuthenticatorSettings from '../components/AuthenticatorSettings.vue'
 import LegalModal from '../components/LegalModal.vue'
 import discoverIcon from '../assets/figma/498c5.svg'
 import pinIcon from '../assets/figma/baf32.svg'

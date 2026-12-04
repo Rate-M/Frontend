@@ -20,13 +20,13 @@
       </template>
     </template>
     <DateReview v-if="confirmation?.status === 'confirmed'" :match-id="matchId" :invitation-id="invitationId" />
-    <button type="button" :disabled="busy" @click="refresh">Actualizar asistencia</button>
+    <button v-if="!hasConfirmed" type="button" :disabled="busy" @click="refresh">Actualizar asistencia</button>
   </div>
 </template>
 
 <script setup lang="ts">
 import DateReview from './DateReview.vue'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { formatDateTime } from '../../utils/dateFormat'
 
@@ -42,6 +42,8 @@ interface Confirmation {
   manual?: { me: boolean; available: boolean }
 }
 const confirmation = ref<Confirmation | null>(null)
+const hasConfirmed = computed(() => confirmation.value?.status === 'confirmed' ||
+  confirmation.value?.manual?.me === true || confirmation.value?.yourCheckin?.withinRadius === true)
 const error = ref('')
 const busy = ref(false)
 const path = () => '/matches/' + encodeURIComponent(props.matchId) + '/invitations/' + encodeURIComponent(props.invitationId)
@@ -96,7 +98,18 @@ const checkIn = () => run(async (token, invitation) => {
   return result
 })
 
-watch(() => props.invitationId, () => { void refresh() }, { immediate: true })
+watch(() => props.invitationId, () => {
+  confirmation.value = null
+  void refresh()
+}, { immediate: true })
+
+watch(() => hasConfirmed.value && confirmation.value?.status !== 'confirmed', (waiting, _, onCleanup) => {
+  if (!waiting) return
+  const timer = setInterval(() => {
+    if (!document.hidden) void refresh()
+  }, 15000)
+  onCleanup(() => clearInterval(timer))
+})
 </script>
 
 <style scoped>
