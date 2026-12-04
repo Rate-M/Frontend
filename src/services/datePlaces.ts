@@ -12,41 +12,66 @@ export interface DatePlace {
   coordinates: [number, number]
 }
 
-export async function loadDatePlaces(token: string, category: SearchCategory, signal: AbortSignal): Promise<DatePlace[]> {
-  return (await loadDatePlaceArea(token, category, signal)).places
+interface CatalogPlace {
+  _id: string
+  name: string
+  category: SearchCategory
+  address: string
+  location: { coordinates: [number, number] }
 }
 
-export async function loadDatePlaceArea(token: string, category: SearchCategory, signal: AbortSignal) {
-  async function get<T>(path: string): Promise<T> {
-    const response = await fetch(apiUrl + path, {
-      headers: { Authorization: 'Bearer ' + token }, signal,
-    })
-    if (!response.ok) throw new Error('No pudimos consultar los lugares cercanos.')
-    return response.json()
-  }
-
-  const { location } = await get<{ location?: { coordinates?: [number, number] } }>('/profiles/me')
-  const coordinates = location?.coordinates
-  if (!coordinates || coordinates.length !== 2) {
-    throw new Error('Comparte tu ubicación desde Descubrimiento para consultar lugares cercanos.')
-  }
-  const [longitude, latitude] = coordinates
-  const query = new URLSearchParams({ lat: String(latitude), lng: String(longitude), category })
-  const { places } = await get<{ places: {
-    _id: string
-    name: string
-    category: SearchCategory
-    address: string
-    location: { coordinates: [number, number] }
-  }[] }>('/places/community?' + query)
-  const nearby = places.map((place) => ({
+function toDatePlace(place: CatalogPlace): DatePlace {
+  return {
     id: place._id,
     name: place.name,
     category: place.category,
     address: place.address,
     coordinates: place.location.coordinates,
-  }))
-  return { coordinates, places: nearby }
+  }
+}
+
+async function get<T>(token: string, path: string, signal: AbortSignal, errorMessage: string): Promise<T> {
+  const response = await fetch(apiUrl + path, {
+    headers: { Authorization: 'Bearer ' + token }, signal,
+  })
+  if (!response.ok) throw new Error(errorMessage)
+  return response.json()
+}
+
+export async function loadDatePlaces(token: string, category: SearchCategory, signal: AbortSignal): Promise<DatePlace[]> {
+  return (await loadDatePlaceArea(token, category, signal)).places
+}
+
+export async function loadDatePlaceArea(token: string, category: SearchCategory | 'all', signal: AbortSignal) {
+  const error = 'No pudimos consultar los lugares cercanos.'
+  const { location } = await get<{ location?: { coordinates?: [number, number] } }>(token, '/profiles/me', signal, error)
+  const coordinates = location?.coordinates
+  if (!coordinates || coordinates.length !== 2) {
+    throw new Error('Comparte tu ubicación desde Descubrimiento para consultar lugares cercanos.')
+  }
+  const [longitude, latitude] = coordinates
+  const query = new URLSearchParams({ lat: String(latitude), lng: String(longitude) })
+  if (category !== 'all') query.set('category', category)
+  const { places } = await get<{ places: CatalogPlace[] }>(token, '/places/community?' + query, signal, error)
+  return { coordinates, places: places.map(toDatePlace) }
+}
+
+export async function loadPlaceCatalog(token: string, category: SearchCategory | 'all', search: string,
+  signal: AbortSignal, before?: string) {
+  const query = new URLSearchParams({ q: search })
+  if (category !== 'all') query.set('category', category)
+  if (before) query.set('before', before)
+  const { places, nextCursor } = await get<{ places: CatalogPlace[]; nextCursor: string | null }>(
+    token, '/places/community/catalog?' + query, signal, 'No pudimos consultar el catálogo de lugares.',
+  )
+  return { places: places.map(toDatePlace), nextCursor }
+}
+
+export async function loadCatalogPlace(token: string, id: string, signal: AbortSignal) {
+  const { place } = await get<{ place: CatalogPlace }>(
+    token, '/places/community/' + encodeURIComponent(id), signal, 'El lugar seleccionado no está disponible.',
+  )
+  return toDatePlace(place)
 }
 
 export interface AddressMatch {

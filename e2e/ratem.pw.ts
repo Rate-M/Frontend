@@ -95,6 +95,7 @@ test('dos personas registran asistencia GPS y publican sus reseñas', async ({ b
       await signIn(page, index === 0 ? 'cita-a' : 'cita-b')
       if (index === 0) {
         await page.goto('/lugares', { waitUntil: 'domcontentloaded' })
+        await page.getByRole('button', { name: 'Cerca de mí' }).click()
         await expect(page.getByRole('heading', { name: 'Café de prueba' })).toBeVisible()
         await expect(page.getByTitle('Ubicación del lugar en OpenStreetMap')).toHaveAttribute(
           'src', /^https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?/,
@@ -141,4 +142,21 @@ test('dos personas registran asistencia GPS y publican sus reseñas', async ({ b
     await first.close()
     await second.close()
   }
+})
+
+
+test('el catálogo permite buscar un lugar lejano y elegirlo para una cita', async ({ page }) => {
+  await page.route('https://www.openstreetmap.org/**', (route) => route.abort())
+  await signIn(page, 'cita-a')
+  await page.goto('/lugares', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Cerca de mí' }).click()
+  await expect(page.getByRole('heading', { name: 'Café de prueba' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Mirador lejano/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Todo el catálogo' }).click()
+  await page.getByRole('searchbox', { name: 'Buscar lugares' }).fill('nuevo leon')
+  await page.getByRole('button', { name: /Mirador lejano/ }).click()
+  await expect(page.getByRole('heading', { name: 'Mirador lejano' })).toBeVisible()
+  await expect(page.getByTitle('Ubicación del lugar en OpenStreetMap')).toHaveAttribute('src', /marker=25.68%2C-100.31/)
+  await page.getByRole('link', { name: 'Invitar aquí' }).click()
+  await expect(page.getByRole('button', { name: /Mirador lejano/ })).toBeVisible()
 })
