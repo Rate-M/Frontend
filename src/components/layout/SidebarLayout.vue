@@ -1,20 +1,22 @@
 <template>
   <div class="sidebar-layout" :class="{ collapsed }">
-    <header class="sidebar-header">
-      <RouterLink to="/descubrir" class="mobile-logo" aria-label="Rate&amp;Rated · Descubrir">
-        <img :src="logo" alt="Rate&amp;Rated Dating" />
-      </RouterLink>
-    <button type="button" class="sidebar-toggle" :aria-expanded="!collapsed"
-      aria-controls="ratem-sidebar" :aria-label="toggleLabel" :title="toggleLabel" @click="toggle">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="3" y="5" width="18" height="14" rx="2" />
-        <path d="M9 5v14" />
-      </svg>
-    </button>
-    </header>
-    <div id="ratem-sidebar" class="sidebar-nav" :inert="collapsed">
-      <AppSidebar :name="name" />
+    <div class="sidebar-frame">
+      <header class="sidebar-header">
+        <RouterLink to="/descubrir" class="mobile-logo" aria-label="Rate&amp;Rated · Descubrir">
+          <img :src="logo" alt="Rate&amp;Rated Dating" />
+        </RouterLink>
+        <button type="button" class="sidebar-toggle" :aria-expanded="!collapsed"
+          aria-controls="ratem-sidebar" :aria-label="toggleLabel" :title="toggleLabel" @click="toggle">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M9 5v14" />
+          </svg>
+        </button>
+      </header>
+      <div id="ratem-sidebar" class="sidebar-nav" :inert="collapsed">
+        <AppSidebar :name="name" />
+      </div>
     </div>
     <div class="sidebar-content"><slot /></div>
   </div>
@@ -58,38 +60,32 @@ function toggle() {
 
 @media (min-width: 901px) {
   .sidebar-layout {
+    --sidebar-width: 236px;
     display: grid;
-    grid-template-columns: 236px minmax(0, 1fr);
-    grid-template-rows: 48px 1fr;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     min-height: 100dvh;
     transition: grid-template-columns 240ms ease;
   }
-  .sidebar-layout.collapsed { grid-template-columns: 52px minmax(0, 1fr); }
-  .sidebar-header {
-    position: sticky;
-    top: 0;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    padding-inline: 7px;
-  }
-  .sidebar-nav {
-    position: sticky;
-    top: 48px;
-    align-self: start;
-    display: flex;
-    height: calc(100dvh - 48px);
-    overflow: hidden auto;
+  .sidebar-layout.collapsed { --sidebar-width: 52px; }
+  .sidebar-frame {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 8;
+    width: var(--sidebar-width);
+    display: grid;
+    grid-template-rows: 48px minmax(0, 1fr);
     background: var(--rm-surface-muted);
-    border-right: 1px solid #ece4e2;
+    transition: width 240ms ease;
   }
-  .collapsed .sidebar-nav { overflow: hidden; }
-  .sidebar-nav > :first-child { align-self: start; min-height: 100%; flex-shrink: 0; transition: opacity 180ms ease, transform 240ms ease; }
+  .sidebar-header { display: flex; justify-content: flex-end; align-items: center; padding-inline: 7px; }
+  .sidebar-nav { display: flex; min-height: 0; overflow: hidden; }
+  .sidebar-nav > :first-child { flex-shrink: 0; transition: opacity 180ms ease, transform 240ms ease; }
   .collapsed .sidebar-nav > :first-child { opacity: 0; transform: translateX(-24px); }
-  .sidebar-content { grid-area: 1 / 2 / 3 / 3; }
+  .sidebar-content { grid-column: 2; }
 }
 
 @media (max-width: 900px) {
+  .sidebar-frame { display: contents; }
   .sidebar-header {
     position: sticky;
     top: 0;
@@ -114,6 +110,6 @@ function toggle() {
   .sidebar-layout:has(.chat-page) > .sidebar-content { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-layout, .sidebar-toggle svg, .sidebar-nav, .sidebar-nav > :first-child { transition: none !important; }
+  .sidebar-layout, .sidebar-frame, .sidebar-toggle svg, .sidebar-nav, .sidebar-nav > :first-child { transition: none !important; }
 }
 </style>
