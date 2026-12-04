@@ -91,6 +91,7 @@ test('dos personas registran asistencia GPS y publican sus reseñas', async ({ b
   const first = await browser.newPage(options)
   const second = await browser.newPage(options)
   try {
+    await Promise.all([first, second].map((page) => page.route('https://www.openstreetmap.org/**', (route) => route.abort())))
     for (const [index, page] of [first, second].entries()) {
       await signIn(page, index === 0 ? 'cita-a' : 'cita-b')
       if (index === 0) {
