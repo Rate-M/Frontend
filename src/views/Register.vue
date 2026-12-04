@@ -123,17 +123,6 @@
           </button>
         </form>
 
-        <div class="divider">
-          <span class="line"></span>
-          <span>o</span>
-          <span class="line"></span>
-        </div>
-
-        <button type="button" class="btn-google" @click="registerWithGoogle">
-          <span class="google-dot" aria-hidden="true"></span>
-          Continuar con Google
-        </button>
-
         <p class="switch-auth">
           ¿Ya tienes cuenta?
           <router-link to="/login">Inicia sesión</router-link>
@@ -242,9 +231,6 @@ const handleRegister = async () => {
   }
 }
 
-const registerWithGoogle = () => {
-  console.log('Registro con Google')
-}
 </script>
 
 <style scoped>
@@ -471,8 +457,7 @@ const registerWithGoogle = () => {
   text-decoration: none;
 }
 
-.btn-primary,
-.btn-google {
+.btn-primary {
   height: 54px;
   border-radius: 999px;
   font-family: var(--font-body);
@@ -498,40 +483,6 @@ const registerWithGoogle = () => {
 .btn-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.divider .line {
-  flex-grow: 1;
-  height: 1px;
-  background: var(--rm-border);
-}
-.divider span:not(.line) {
-  font-size: 13px;
-  color: var(--rm-text-muted);
-}
-
-.btn-google {
-  gap: 10px;
-  letter-spacing: 0.02em;
-  border: 1px solid var(--rm-text);
-  background: transparent;
-  color: var(--rm-text);
-}
-.btn-google:hover {
-  background: #fafafa;
-}
-
-.google-dot {
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  border: 1px dashed var(--rm-placeholder);
-  box-sizing: border-box;
 }
 
 .switch-auth {
@@ -626,8 +577,7 @@ const registerWithGoogle = () => {
     height: 36px;
   }
 
-  .btn-primary,
-  .btn-google {
+  .btn-primary {
     height: 44px;
   }
 }

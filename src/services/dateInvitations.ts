@@ -4,6 +4,8 @@ export interface ChatInvitation {
   id: string
   direction: 'sent' | 'received'
   placeId?: string
+  placeName?: string
+  placeCoordinates?: [number, number]
   manualPlace?: string
   startsAt: string
   note: string

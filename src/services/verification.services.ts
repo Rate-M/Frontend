@@ -1,4 +1,4 @@
-import type { VerificationStatus } from '../types/verification'
+import type { VerificationStatus, DocumentType, CaptureSlot } from '../types/verification'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
@@ -37,19 +37,38 @@ export async function getVerificationStatus(): Promise<VerificationStatus> {
   const data = (await response.json()) as { verificationStatus: unknown }
   return normalize(data.verificationStatus)
 }
-export async function startIdentityVerification(token: string): Promise<string> {
-  const headers = { Authorization: 'Bearer ' + token }
-  const consent = await fetch(API_URL + '/consents/biometric', { method: 'POST', headers })
-  if (!consent.ok) throw new Error('No pudimos registrar tu autorización biométrica.')
+export async function getCurrentVerification(token: string): Promise<VerificationStatus> {
+  const response = await fetch(API_URL + '/verification/sessions/current', {
+    headers: { Authorization: 'Bearer ' + token },
+    cache: 'no-store',
+  })
+  if (response.status === 401) throw new UnauthorizedError()
+  if (!response.ok) throw new Error('No pudimos consultar tu verificación.')
+  return normalize((await response.json()).status)
+}
 
-  const response = await fetch(API_URL + '/verification/sessions', { method: 'POST', headers })
-  const data = await response.json().catch(() => null)
-  if (!response.ok || typeof data?.verificationUrl !== 'string') {
-    throw new Error(response.status >= 500
-      ? 'El servicio de verificación no está disponible. Intenta de nuevo más tarde.'
-      : data?.message ?? 'No pudimos iniciar la verificación.')
+export async function requestIdentityVerification(
+  token: string, documentType: DocumentType, captures: Record<CaptureSlot, string | null>,
+): Promise<void> {
+  const headers = { Authorization: 'Bearer ' + token }
+  const body = new FormData()
+  body.set('documentType', documentType)
+  for (const [slot, photo] of Object.entries(captures)) {
+    if (photo) body.set(slot, await (await fetch(photo)).blob(), slot + '.jpg')
   }
-  const verificationUrl = new URL(data.verificationUrl)
-  if (verificationUrl.protocol !== 'https:') throw new Error('El enlace de verificación no es válido.')
-  return verificationUrl.href
+
+  const consent = await fetch(API_URL + '/consents/biometric', { method: 'POST', headers })
+  if (!consent.ok) throw new Error('No pudimos guardar tu autorización.')
+
+  const response = await fetch(API_URL + '/verification/sessions', {
+    method: 'POST',
+    headers,
+    body,
+  })
+  if (response.ok) return
+
+  const data = await response.json().catch(() => null)
+  throw new Error(response.status >= 500
+    ? 'La verificación no está disponible. Intenta de nuevo más tarde.'
+    : data?.message ?? 'No pudimos solicitar la verificación.')
 }

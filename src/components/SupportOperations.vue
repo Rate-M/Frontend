@@ -27,7 +27,7 @@
           <p v-if="row.status">{{ labels[row.status] ?? row.status }}</p>
           <p v-if="row.address">{{ row.address }} · {{ row.category }} {{ row.hours }}</p>
           <p v-if="section === 'users'">{{ labels[row.verificationStatus ?? 'pending'] }} · {{ row.reportCount ?? 0 }} reportes · {{ row.role }}</p>
-          <p v-if="section === 'verifications'">{{ row.provider }} · {{ row.providerStatus || 'Sin resultado del proveedor' }}</p>
+          <p v-if="section === 'verifications'">{{ row.provider === 'support' ? 'Revisión por Soporte' : row.provider + ' · ' + (row.providerStatus || 'Sin resultado del proveedor') }}</p>
           <p v-if="row.supportReview">Revisión registrada · {{ row.supportReview.note }}</p>
           <p v-if="section === 'activity'">{{ row.category }} · {{ row.actor }} · {{ row.note }}</p>
           <time v-if="row.at || row.createdAt">{{ formatDate(row.at || row.createdAt) }}</time>
@@ -41,19 +41,30 @@
       <button :disabled="!nextPage || loading" @click="page++">Siguiente</button>
     </div>
 
-    <dialog ref="decisionDialog" aria-labelledby="decision-title" @cancel="cancelDecision" @close="selected = null">
+    <dialog ref="decisionDialog" aria-labelledby="decision-title" @cancel="cancelDecision" @close="closeDecision">
     <form v-if="selected" class="decision" @submit.prevent="save">
       <h2 id="decision-title">{{ selected.name || selected.email || 'Revisión de verificación' }}</h2>
+      <p v-if="section === 'verifications' && selected.provider === 'support'">
+        Comprueba la identidad, la vigencia del documento y la mayoría de edad antes de decidir.
+      </p>
+      <div v-if="section === 'verifications' && selected.provider === 'support'">
+        <p v-if="loadingEvidence" role="status">Cargando fotos…</p>
+        <figure v-for="photo in evidencePhotos" :key="photo.label">
+          <figcaption>{{ photo.label }}</figcaption>
+          <img :src="photo.url" :alt="photo.label" style="max-width: 100%; max-height: 340px; object-fit: contain" />
+        </figure>
+      </div>
       <label>Acción
-        <select v-model="action">
+        <select v-model="action" required>
+          <option v-if="selected.provider === 'support'" disabled value="">Selecciona una decisión</option>
           <option v-for="(label, value) in actions" :key="value" :value="value">{{ label }}</option>
         </select>
       </label>
       <label v-if="action === 'suspend'">Días <input v-model.number="days" type="number" min="1" max="30" required /></label>
-      <label v-if="!roleAction">Motivo <textarea v-model.trim="note" maxlength="300" :required="action !== 'approved'" /></label>
+      <label v-if="!roleAction">Motivo <textarea v-model.trim="note" maxlength="300" :required="section === 'verifications' || action !== 'approved'" /></label>
       <p v-if="decisionError" role="alert">{{ decisionError }}</p>
       <div class="controls">
-        <button type="submit" :disabled="working || !action">Guardar decisión</button>
+        <button type="submit" :disabled="working || !action || (selected.provider === 'support' && !evidencePhotos.length)">Guardar decisión</button>
         <button type="button" :disabled="working" @click="decisionDialog?.close()">Cancelar</button>
       </div>
     </form>
@@ -62,7 +73,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { onBeforeUnmount, computed, nextTick, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
 
 type Section = 'places' | 'users' | 'verifications' | 'activity'
@@ -75,6 +86,8 @@ interface Row {
   role?: string
   status?: string
   category?: string
+  documentType?: string
+  evidenceExpiresAt?: string
   provider?: string
   providerStatus?: string
   verificationStatus?: string
@@ -118,7 +131,9 @@ const admin = computed(() => auth.user?.role === 'admin')
 const roleAction = computed(() => ['grant', 'revoke'].includes(action.value))
 const actions = computed((): Record<string, string> => {
   if (props.section === 'places') return { approved: 'Aprobar y publicar', rejected: 'Rechazar' }
-  if (props.section === 'verifications') return { review: 'Registrar revisión' }
+  if (props.section === 'verifications') return selected.value?.provider === 'support'
+    ? { approved: 'Aprobar identidad', rejected: 'Rechazar identidad' }
+    : { review: 'Registrar revisión' }
   if (selected.value?.role === 'moderator') return { revoke: 'Retirar rol de Soporte' }
   return { warn: 'Registrar advertencia', watch: 'Poner en observación', suspend: 'Suspender temporalmente',
     restore: 'Restaurar cuenta', ...(admin.value ? { ban: 'Bloquear permanentemente', grant: 'Asignar rol de Soporte' } : {}) }
@@ -126,7 +141,7 @@ const actions = computed((): Record<string, string> => {
 
 function canEdit(row: Row) {
   if (props.section === 'places') return row.status === 'pending'
-  if (props.section === 'verifications') return !row.supportReview
+  if (props.section === 'verifications') return !row.supportReview && (row.provider !== 'support' || (row.status === 'pending' && !!row.email && !!row.evidenceExpiresAt && Date.parse(row.evidenceExpiresAt) > Date.now()))
   return props.section === 'users' && (row.role === 'user' || (admin.value && row.role === 'moderator'))
 }
 
@@ -181,14 +196,60 @@ watch([page, applied, reload, () => auth.token], async (_, __, onCleanup) => {
   }
 }, { immediate: true })
 
+const evidencePhotos = ref<{ label: string; url: string }[]>([])
+const loadingEvidence = ref(false)
+let evidenceRequest: AbortController | undefined
+
+function clearEvidence() {
+  evidenceRequest?.abort()
+  evidenceRequest = undefined
+  evidencePhotos.value.forEach(({ url }) => URL.revokeObjectURL(url))
+  evidencePhotos.value = []
+  loadingEvidence.value = false
+}
+
+function closeDecision() {
+  clearEvidence()
+  selected.value = null
+}
+
+onBeforeUnmount(clearEvidence)
+
+async function loadEvidence(row: Row) {
+  const controller = new AbortController()
+  evidenceRequest = controller
+  loadingEvidence.value = true
+  const labels = { front: 'Frente del documento', back: 'Reverso del documento', selfie: 'Selfie' }
+  const slots = row.documentType === 'passport' ? ['front', 'selfie'] as const : ['front', 'back', 'selfie'] as const
+  try {
+    const photos = await Promise.all(slots.map(async (slot) => {
+      const response = await fetch(api + '/moderation/verifications/' + encodeURIComponent(row._id) + '/evidence/' + slot, {
+        headers: { Authorization: 'Bearer ' + auth.token },
+        signal: controller.signal,
+      })
+      if (!response.ok) throw new Error('Las fotos no están disponibles.')
+      return { label: labels[slot], image: await response.blob() }
+    }))
+    if (!controller.signal.aborted) {
+      evidencePhotos.value = photos.map(({ label, image }) => ({ label, url: URL.createObjectURL(image) }))
+    }
+  } catch {
+    if (!controller.signal.aborted) decisionError.value = 'No pudimos abrir todas las fotos de la solicitud.'
+  } finally {
+    if (!controller.signal.aborted) loadingEvidence.value = false
+  }
+}
+
 async function edit(row: Row) {
+  clearEvidence()
   selected.value = row
-  action.value = Object.keys(actions.value)[0] ?? ''
+  action.value = row.provider === 'support' ? '' : Object.keys(actions.value)[0] ?? ''
   note.value = ''
   days.value = 7
   decisionError.value = ''
   await nextTick()
   decisionDialog.value?.showModal()
+  if (props.section === 'verifications' && row.provider === 'support') void loadEvidence(row)
 }
 
 function cancelDecision(event: Event) {
@@ -209,7 +270,7 @@ async function save() {
       body = { status: action.value, reason: note.value }
     } else if (props.section === 'verifications') {
       path += '/review'
-      body = { note: note.value }
+      body = { note: note.value, ...(selected.value.provider === 'support' ? { status: action.value } : {}) }
     } else {
       path += '/status'
       body = { action: action.value, reason: note.value, ...(action.value === 'suspend' ? { days: days.value } : {}) }

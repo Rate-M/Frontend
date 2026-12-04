@@ -16,8 +16,51 @@
         </div>
       </div>
 
-      <!-- CONSENTIMIENTO -->
-      <section v-if="step === 'consent'" class="step">
+      <section v-if="step === 'entry'" class="step">
+        <div class="form-header">
+          <h1>{{ status === 'approved' ? 'Identidad verificada' : 'Verifica tu identidad' }}</h1>
+          <p v-if="!authStore.token">Inicia sesión para continuar con la verificación de tu identidad.</p>
+          <p v-else-if="status === 'pending'">Soporte compara tu selfie con tu documento, comprueba que esté vigente y verifica que seas mayor de edad.</p>
+          <p v-else-if="status === 'approved'">Soporte aprobó tu identidad. Ya puedes continuar a tu perfil.</p>
+          <p v-else-if="status === 'rejected'">Puedes enviar fotos nuevas para que Soporte vuelva a revisar tu solicitud.</p>
+          <p v-else>Envía fotos de tu documento y una selfie para que Soporte pueda verificar tu identidad.</p>
+        </div>
+        <ol v-if="authStore.token && status !== 'idle' && (showTimeline || status !== 'pending')" class="verification-timeline"
+          aria-label="Estado de la verificación">
+          <li class="timeline-step is-complete">
+            <span class="timeline-dot" aria-hidden="true">✓</span>
+            <span>Enviada</span>
+          </li>
+          <li class="timeline-step" :class="status === 'pending' ? 'is-reviewing' : 'is-complete'"
+            :aria-current="status === 'pending' ? 'step' : undefined">
+            <span class="timeline-dot" aria-hidden="true">{{ status === 'pending' ? '•' : '✓' }}</span>
+            <span>En revisión</span>
+          </li>
+          <li class="timeline-step" :class="{ 'is-complete': status === 'approved', 'is-rejected': status === 'rejected' }"
+            :aria-current="status !== 'pending' ? 'step' : undefined">
+            <span class="timeline-dot" aria-hidden="true">{{ status === 'approved' ? '✓' : status === 'rejected' ? '!' : '' }}</span>
+            <span>{{ status === 'approved' ? 'Aprobada' : status === 'rejected' ? 'Requiere cambios' : 'Resultado' }}</span>
+          </li>
+        </ol>
+        <p v-if="checking" role="status">Consultando tu verificación…</p>
+        <p v-else-if="statusMessage" role="status">{{ statusMessage }}</p>
+        <div class="actions">
+          <button v-if="!authStore.token" type="button" class="btn-primary" @click="router.push('/login')">Iniciar sesión</button>
+          <button v-else-if="statusLoadError" type="button" class="btn-primary" :disabled="checking" @click="checkStatus()">
+            Reintentar
+          </button>
+          <button v-else-if="status === 'pending' && !showTimeline" type="button" class="btn-primary" :disabled="checking" @click="showProgressTimeline">
+            Consultar mi verificación
+          </button>
+          <button v-else-if="status === 'approved'" type="button" class="btn-primary" @click="router.replace('/descubrir')">
+            Continuar
+          </button>
+          <button v-else-if="!checking && (status === 'idle' || status === 'rejected')" type="button" class="btn-primary" @click="step = 'consent'">
+            Solicitar verificación
+          </button>
+        </div>
+      </section>
+      <section v-else-if="step === 'consent'" class="step">
         <div class="form-header">
           <h1>Verifica tu identidad</h1>
           <p>Todas las cuentas de Rate&amp;Rated son de personas reales y mayores de 18 años.</p>
@@ -68,10 +111,11 @@
             <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
             <path d="M8 10.5V7.5a4 4 0 018 0v3" />
           </svg>
-          <p>
+          <p v-if="useMocks">
             Esta es una versión de prueba: tus fotos se guardan solo de forma temporal en este
             navegador y se eliminan al terminar la verificación.
           </p>
+          <p v-else>Soporte revisará tus fotos. Se eliminan al resolver la solicitud o al vencer el plazo de siete días.</p>
         </div>
 
         <label for="vf-consent" class="checkbox-row">
@@ -91,11 +135,8 @@
         <span v-if="consentError" class="field-error" role="alert">{{ consentError }}</span>
 
         <div class="actions">
-          <button type="button" class="btn-primary"  :disabled="checking" @click="acceptConsent">Empezar</button>
-          <button v-if="!useMocks" type="button" class="btn-primary" :disabled="checking" @click="checkStatus">
-            Consultar mi verificación
-          </button>
-          <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
+          <button type="button" class="btn-primary" :disabled="checking" @click="acceptConsent">Empezar</button>
+
         </div>
       </section>
 
@@ -155,6 +196,7 @@
 
         <CameraCapture
           :key="step"
+          :allow-upload="step !== 'selfie'"
           :facing="step === 'selfie' ? 'user' : 'environment'"
           :shape="step === 'selfie' ? 'portrait' : 'document'"
           @captured="onCaptured"
@@ -187,7 +229,8 @@
         </ul>
 
         <div class="actions">
-          <button type="button" class="btn-primary" @click="submitVerification">
+          <p v-if="storageError" role="alert">{{ storageError }}</p>
+          <button type="button" class="btn-primary" :disabled="checking || reviewItems.length !== (selectedDoc?.needsBack ? 3 : 2)" @click="submitVerification">
             Enviar para verificar
           </button>
           <button type="button" class="btn-ghost" @click="back">Atrás</button>
@@ -252,7 +295,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import LegalModal from '../components/LegalModal.vue'
@@ -262,10 +305,10 @@ import type { CaptureSlot, DocumentType, VerificationStatus } from '../types/ver
 import { mockVerificationStorage } from '../services/mockVerificationStorage'
 import { useVerificationStore } from '../stores/verification'
 import { useAuthStore } from '../stores/auth'
-import { getVerificationStatus, startIdentityVerification, UnauthorizedError } from '../services/verification.services'
+import { getCurrentVerification, requestIdentityVerification, UnauthorizedError } from '../services/verification.services'
 import { LEGAL_VERSIONS } from '../legal/versions'
 
-type Step = 'consent' | 'document' | 'front' | 'back' | 'selfie' | 'review' | 'processing' | 'result'
+type Step = 'consent' | 'document' | 'front' | 'back' | 'selfie' | 'review' | 'processing' | 'result' | 'entry'
 
 // Ajusta esta ruta a la de tu formulario de crear perfil
 const NEXT_ROUTE = '/perfil/crear'
@@ -282,11 +325,14 @@ const route = useRoute()
 const verification = useVerificationStore()
 const authStore = useAuthStore()
 
-const step = ref<Step>('consent')
+const step = ref<Step>(useMocks ? 'consent' : 'entry')
 const consentChecked = ref(false)
 const consentError = ref('')
 const checking = ref(false)
 const statusMessage = ref('')
+const statusLoadError = ref(false)
+const showTimeline = ref(false)
+let refreshingStatus = false
 const selectedType = ref<DocumentType | ''>('')
 const showLegal = ref<'privacy' | 'terms' | null>(null)
 const storageError = ref('')
@@ -362,12 +408,12 @@ const reviewItems = computed(() => {
 })
 
 const discard = (slot: CaptureSlot) => {
-  mockVerificationStorage.remove(slot)
+  if (useMocks) mockVerificationStorage.remove(slot)
   captures.value[slot] = null
 }
 
 const discardAll = () => {
-  mockVerificationStorage.purgeAll()
+  if (useMocks) mockVerificationStorage.purgeAll()
   captures.value = { front: null, back: null, selfie: null }
 }
 
@@ -376,33 +422,46 @@ watch(selectedType, () => {
   discard('back')
 })
 
-const checkStatus = async () => {
-  if (checking.value) return
-  if (!authStore.token) {
-    await router.replace('/login')
-    return
+const checkStatus = async (background = false) => {
+  const token = authStore.token
+  if (!token || checking.value || refreshingStatus) return
+
+  refreshingStatus = true
+  if (!background) {
+    checking.value = true
+    statusLoadError.value = false
+    statusMessage.value = ''
   }
-  checking.value = true
+
   try {
-    const current = await getVerificationStatus()
-    if (current === 'approved') {
-      await router.replace('/descubrir')
-      return
-    }
-    statusMessage.value = current === 'rejected'
-      ? 'La verificación fue rechazada. Puedes volver a intentarlo.'
-      : 'Tu identidad aún no está aprobada. Si ya terminaste en el proveedor, consulta de nuevo en unos minutos.'
+    status.value = await getCurrentVerification(token)
+    statusLoadError.value = false
+    statusMessage.value = ''
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       authStore.logout()
-      await router.replace('/login')
       return
     }
+    statusLoadError.value = true
     statusMessage.value = 'No pudimos consultar el estado de tu verificación.'
   } finally {
-    checking.value = false
+    refreshingStatus = false
+    if (!background) checking.value = false
   }
 }
+
+function showProgressTimeline() {
+  showTimeline.value = true
+  void checkStatus()
+}
+
+watch([showTimeline, status, step, () => authStore.token], ([visible, current, screen, token], _, onCleanup) => {
+  if (!visible || current !== 'pending' || screen !== 'entry' || !token) return
+  const timer = window.setInterval(() => {
+    if (!document.hidden) void checkStatus(true)
+  }, 5000)
+  onCleanup(() => window.clearInterval(timer))
+})
 
 const acceptConsent = async () => {
   if (checking.value) return
@@ -410,35 +469,15 @@ const acceptConsent = async () => {
     consentError.value = 'Debes dar tu autorización para continuar'
     return
   }
-  if (useMocks) {
-    verification.grantBiometricConsent(LEGAL_VERSIONS.privacy)
-    next()
-    return
-  }
-
-  const token = authStore.token
-  if (!token) {
-    await router.replace('/login')
-    return
-  }
-  checking.value = true
-  consentError.value = ''
-  statusMessage.value = ''
-  try {
-    const url = await startIdentityVerification(token)
-    window.location.assign(url)
-  } catch (error) {
-    consentError.value = error instanceof Error ? error.message : 'No pudimos iniciar la verificación.'
-  } finally {
-    checking.value = false
-  }
+  if (useMocks) verification.grantBiometricConsent(LEGAL_VERSIONS.privacy)
+  next()
 }
 
 const onCaptured = (dataUrl: string) => {
   const slot = step.value as CaptureSlot
   storageError.value = ''
 
-  const saved = mockVerificationStorage.save(slot, dataUrl)
+  const saved = !useMocks || mockVerificationStorage.save(slot, dataUrl)
   if (!saved) {
     storageError.value = 'No pudimos guardar la foto de forma temporal. Intenta con otra.'
     return
@@ -471,6 +510,30 @@ const cancelCapture = () => {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const submitVerification = async () => {
+  if (!useMocks) {
+    const token = authStore.token
+    if (!token) {
+      await router.replace('/login')
+      return
+    }
+    if (!selectedType.value || checking.value) return
+    checking.value = true
+    storageError.value = ''
+    try {
+      await requestIdentityVerification(token, selectedType.value, captures.value)
+      discardAll()
+      showTimeline.value = false
+      status.value = 'pending'
+      statusMessage.value = 'Soporte recibió tu solicitud. Puedes consultar aquí el resultado.'
+      step.value = 'entry'
+    } catch (error) {
+      storageError.value = error instanceof Error ? error.message : 'No pudimos enviar tus fotos.'
+    } finally {
+      checking.value = false
+    }
+    return
+  }
+
   step.value = 'processing'
 
   for (const message of PROCESSING_MESSAGES) {
@@ -501,10 +564,68 @@ const goToProfile = () => {
   router.push(NEXT_ROUTE)
 }
 
+onMounted(() => { if (!useMocks) void checkStatus() })
 onBeforeUnmount(discardAll)
 </script>
 
 <style scoped>
+.verification-timeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 22px 6px 18px;
+  list-style: none;
+  border: 1px solid var(--rm-border);
+  border-radius: 18px;
+  background: #fdf8f7;
+}
+
+.timeline-step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  padding: 0 4px;
+  text-align: center;
+  color: #6b6065;
+  font-size: clamp(0.75rem, 2.7vw, 0.9rem);
+  line-height: 1.3;
+}
+
+.timeline-step + .timeline-step::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  right: calc(50% + 19px);
+  width: calc(100% - 38px);
+  height: 2px;
+  border-radius: 2px;
+  background: #e2d9db;
+}
+
+.timeline-step.is-complete + .timeline-step::before { background: #7ca98e; }
+
+.timeline-dot {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #ded3d6;
+  background: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.timeline-step.is-complete { color: #245d40; }
+.is-complete .timeline-dot { background: #e1f2e7; border-color: #aed2ba; }
+.timeline-step.is-reviewing { color: #714500; font-weight: 700; }
+.is-reviewing .timeline-dot { background: #ffe4a2; border-color: #ddb66d; box-shadow: 0 0 0 4px #ffefd0; }
+.timeline-step.is-rejected { color: #9d2338; font-weight: 700; }
+.is-rejected .timeline-dot { background: #fae0e5; border-color: #dfa8b3; }
+
 .verify-page {
   min-height: 100vh;
   display: flex;

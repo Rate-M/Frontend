@@ -67,6 +67,9 @@ const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 const profileRoutes = new Set(['Discover', 'ProfileCreate', 'ProfileEdit', 'ProfilePhotos', 'PublicProfile', 'MyProfile', 'Settings'])
 
 router.beforeEach(async (to) => {
+  if (!useMocks && (to.name === 'VerifyDate' || to.name === 'Review')) {
+    return { name: useAuthStore().token ? 'Dates' : 'Login' }
+  }
   if (to.name === 'SupportReports') {
     const auth = useAuthStore()
     if (!auth.token) return { name: 'Login' }

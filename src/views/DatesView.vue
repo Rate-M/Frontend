@@ -32,7 +32,11 @@
             {{ match.name }} · {{ formatDateTime(Date.parse(invitation.startsAt)) }}
           </router-link>
           <p v-if="invitation.manualPlace">{{ invitation.manualPlace }}</p>
+          <a v-if="invitation.placeCoordinates" :href="openStreetMapLink(invitation.placeCoordinates)" target="_blank" rel="noopener">
+            {{ invitation.placeName }} · Ver mapa
+          </a>
           <p v-if="invitation.note">{{ invitation.note }}</p>
+          <DateCheckin v-if="invitation.status === 'accepted'" :match-id="match.id" :invitation-id="invitation.id" />
         </li>
       </ul>
       <ul v-else-if="useMocks && list.length" class="list">
@@ -57,6 +61,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { openStreetMapLink } from '../services/datePlaces'
+import DateCheckin from '../components/dates/DateCheckin.vue'
 import DateCard from '../components/dates/DateCard.vue'
 import { useChatStore } from '../stores/chat'
 import { useDatesStore } from '../stores/dates'

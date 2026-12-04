@@ -53,7 +53,7 @@ it('filtra reportes, abre únicamente el contenido denunciado y guarda la resolu
     await view.get('tbody button').trigger('click')
     await flushPromises()
     expect(view.get('blockquote').text()).toBe('Mensaje denunciado')
-    await view.get('textarea').setValue('Revisado')
+    await view.get('textarea[maxlength="500"]').setValue('Revisado')
     await view.findAll('dialog button').find((button) => button.text() === 'Resolver reporte')!.trigger('click')
     await flushPromises()
     expect(fetchMock).toHaveBeenNthCalledWith(4, expect.stringContaining('/reports/' + report.id), expect.objectContaining({

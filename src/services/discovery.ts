@@ -48,7 +48,7 @@ export function saveSwipe(token: string, to: string, action: 'like' | 'pass', si
 
 export async function shareDiscoveryLocation(
   token: string,
-  { latitude, longitude }: GeolocationCoordinates,
+  { latitude, longitude }: Pick<GeolocationCoordinates, 'latitude' | 'longitude'>,
   signal: AbortSignal,
 ) {
   await request('/consents/location', token, { method: 'POST', signal })

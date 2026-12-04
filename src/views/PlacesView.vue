@@ -36,13 +36,51 @@
           </button>
         </li>
       </ul>
+      <router-link v-if="!useMocks && !loading && !results.length" class="chip" to="/cita/nueva">
+        Elegir un lugar manualmente
+      </router-link>
+      <details v-if="!useMocks && auth.token" class="propose">
+        <summary>Proponer un lugar</summary>
+        <form @submit.prevent="selectedAddress ? submitProposal() : lookUpAddress()">
+          <label>Nombre <input v-model.trim="proposal.name" required maxlength="100" /></label>
+          <label>Dirección
+            <input v-model.trim="proposal.address" required minlength="5" maxlength="200"
+              placeholder="Calle y número, ciudad" :disabled="searchingAddress || sending" />
+          </label>
+          <label>Categoría
+            <select v-model="proposal.category">
+              <option value="cafe">Café</option>
+              <option value="restaurante">Restaurante</option>
+              <option value="parque">Parque</option>
+            </select>
+          </label>
+          <button v-if="!selectedAddress" class="chip" :disabled="searchingAddress || addressMatches.length > 1">
+            {{ searchingAddress ? 'Buscando…' : 'Buscar dirección' }}
+          </button>
+          <label v-if="addressMatches.length > 1">Selecciona el resultado correcto
+            <select v-model="selectedAddress" :disabled="sending">
+              <option :value="null" disabled>Selecciona una dirección</option>
+              <option v-for="match in addressMatches" :key="match.longitude + ':' + match.latitude" :value="match">{{ match.label }}</option>
+            </select>
+          </label>
+          <div v-if="selectedAddress" class="address-match">
+            <strong>Ubicación encontrada</strong>
+            <p>{{ selectedAddress.label }}</p>
+            <a :href="openStreetMapLink([selectedAddress.longitude, selectedAddress.latitude])"
+              target="_blank" rel="noopener">Ver punto en el mapa</a>
+          </div>
+          <small v-if="addressMatches.length">Datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
+          <button v-if="selectedAddress" class="chip" :disabled="sending">Enviar a Soporte</button>
+        </form>
+        <p v-if="proposalMessage" role="status">{{ proposalMessage }}</p>
+      </details>
     </section>
 
-    <section class="places-preview" :class="{ 'with-google-map': mapUrl }" aria-label="Ubicación del lugar">
+    <section class="places-preview" :class="{ 'with-map': mapUrl }" aria-label="Ubicación del lugar">
       <PlacesMap v-if="useMocks && demoResults.length" class="demo-map" :places="demoResults"
         :selected-id="selected?.id ?? null" @select="selectedId = $event" />
-      <iframe v-else-if="mapUrl" class="google-map" :src="mapUrl"
-        title="Ubicación del lugar en Google Maps"
+      <iframe v-else-if="mapUrl" class="osm-map" :src="mapUrl" loading="lazy"
+        title="Ubicación del lugar en OpenStreetMap"
         referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 
       <article v-if="selected" class="preview-card">
@@ -52,7 +90,7 @@
           <router-link class="chip" :to="{ path: '/cita/nueva', query: { lugar: selected.id, categoria: selected.category } }">
             Invitar aquí
           </router-link>
-          <a class="chip" :href="mapsUrl(selected)" target="_blank" rel="noopener">Ver en Google Maps</a>
+          <a v-if="'coordinates' in selected" class="chip" :href="openStreetMapLink(selected.coordinates)" target="_blank" rel="noopener">Abrir en OpenStreetMap</a>
         </div>
       </article>
       <p v-else class="preview-card preview-status" role="status">
@@ -63,13 +101,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import PlacesMap from '../components/places/PlacesMap.vue'
 import CategoryIcon from '../components/places/CategoryIcon.vue'
 import { places, categoryLabels } from '../types/places'
 import type { PlaceCategory } from '../types/places'
 import { useAuthStore } from '../stores/auth'
-import { loadDatePlaces, type DatePlace } from '../services/datePlaces'
+import { loadDatePlaces, openStreetMapLink, proposeDatePlace, searchPlaceAddress, type AddressMatch, type DatePlace } from '../services/datePlaces'
 
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 const auth = useAuthStore()
@@ -120,20 +158,64 @@ const demoResults = computed(() => places
 const results = computed(() => useMocks ? demoResults.value : nearby.value.filter(matchesQuery))
 const selected = computed(() => results.value.find((place) => place.id === selectedId.value) ?? results.value[0])
 
-const mapsEmbedKey = import.meta.env.VITE_GOOGLE_MAPS_EMBED_KEY?.trim()
 const mapUrl = computed(() => {
-  if (useMocks || !mapsEmbedKey || !selected.value) return null
-
+  const place = selected.value
+  if (!place || !('coordinates' in place)) return null
+  const [longitude, latitude] = place.coordinates
   const params = new URLSearchParams({
-    key: mapsEmbedKey,
-    q: `place_id:${selected.value.id}`,
-    language: 'es',
+    bbox: [Math.max(-180, longitude - 0.008), Math.max(-90, latitude - 0.006),
+      Math.min(180, longitude + 0.008), Math.min(90, latitude + 0.006)].join(','),
+    layer: 'mapnik',
+    marker: [latitude, longitude].join(','),
   })
-  return `https://www.google.com/maps/embed/v1/place?${params}`
+  return `https://www.openstreetmap.org/export/embed.html?${params}`
 })
 
-const mapsUrl = (place: { name: string; address: string }) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name} ${place.address}`)}`
+const proposal = reactive({
+  name: '', address: '', category: 'cafe' as DatePlace['category'],
+})
+const proposalMessage = ref('')
+const sending = ref(false)
+
+const searchingAddress = ref(false)
+const addressMatches = ref<AddressMatch[]>([])
+const selectedAddress = ref<AddressMatch | null>(null)
+
+watch(() => proposal.address, () => {
+  addressMatches.value = []
+  selectedAddress.value = null
+})
+
+async function lookUpAddress() {
+  if (searchingAddress.value || !auth.token || proposal.address.length < 5) return
+  searchingAddress.value = true
+  proposalMessage.value = ''
+  try {
+    addressMatches.value = await searchPlaceAddress(auth.token, proposal.address)
+    if (addressMatches.value.length === 1) selectedAddress.value = addressMatches.value[0] ?? null
+    if (!addressMatches.value.length) proposalMessage.value = 'No encontramos esa dirección. Agrega la colonia o la ciudad y vuelve a buscar.'
+  } catch (error) {
+    proposalMessage.value = error instanceof Error ? error.message : 'No pudimos buscar esa dirección.'
+  } finally {
+    searchingAddress.value = false
+  }
+}
+
+async function submitProposal() {
+  const match = selectedAddress.value
+  if (sending.value || !auth.token || !match) return
+  sending.value = true
+  proposalMessage.value = ''
+  try {
+    await proposeDatePlace(auth.token, { ...proposal, latitude: match.latitude, longitude: match.longitude })
+    Object.assign(proposal, { name: '', address: '' })
+    proposalMessage.value = 'Lugar enviado. Aparecerá en el catálogo cuando Soporte lo apruebe.'
+  } catch (error) {
+    proposalMessage.value = error instanceof Error ? error.message : 'No pudimos enviar el lugar.'
+  } finally {
+    sending.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -237,6 +319,13 @@ h1 {
   font-size: 14px;
   color: var(--rm-text-secondary);
 }
+.propose { margin-top: 24px; }
+.address-match { padding: 12px; border: 1px solid var(--rm-border); border-radius: 12px; }
+.address-match p { margin: 4px 0; }
+.propose summary { cursor: pointer; }
+.propose form, .propose label { display: grid; gap: 8px; }
+.propose form { margin-top: 12px; }
+.propose input, .propose select { font: inherit; padding: 8px; }
 .notice strong { color: var(--rm-text); }
 .notice p { margin: 6px 0 12px; }
 .places-preview {
@@ -251,7 +340,7 @@ h1 {
   isolation: isolate;
   overflow: hidden;
 }
-.google-map, .demo-map {
+.osm-map, .demo-map {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -259,9 +348,9 @@ h1 {
   height: 100%;
 }
 .demo-map { border: 0; border-radius: 0; }
-.with-google-map { grid-template-rows: minmax(200px, 1fr) auto; padding: 0; }
-.google-map { position: static; z-index: auto; border: 0; }
-.with-google-map .preview-card {
+.with-map { grid-template-rows: minmax(200px, 1fr) auto; padding: 0; }
+.osm-map { position: static; z-index: auto; border: 0; }
+.with-map .preview-card {
   width: 100%;
   max-width: none;
   border-radius: 0;
@@ -283,6 +372,6 @@ h1 {
 @media (max-width: 900px) {
   .places-page { grid-template-columns: minmax(0, 1fr); min-height: auto; }
   .places-preview { position: relative; height: 340px; min-height: 0; padding: 16px; }
-  .places-preview.with-google-map { height: 400px; padding: 0; }
+  .places-preview.with-map { height: 400px; padding: 0; }
 }
 </style>

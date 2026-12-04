@@ -36,8 +36,11 @@
         <h1 id="location-title">Descubre gente cerca de ti</h1>
         <p class="location-description">Comparte tu ubicación aproximada para ver perfiles cercanos.</p>
         <p v-if="error" class="location-error" role="alert">{{ error }}</p>
-        <button type="button" class="btn-primary" :disabled="changingLocation" @click="shareLocation">
+        <button type="button" class="btn-primary" :disabled="changingLocation" @click="shareLocation()">
           {{ changingLocation ? 'Guardando ubicación…' : 'Autorizar y compartir ubicación' }}
+        </button>
+        <button v-if="localLocation" type="button" class="location-test" :disabled="changingLocation" @click="shareLocation(localLocation)">
+          Usar Torreón como ubicación de prueba
         </button>
         <p class="location-note">Puedes retirar el permiso en Ajustes.</p>
       </section>
@@ -105,6 +108,12 @@ import type { DiscoverProfile } from '../types/discover'
 const notifications = useNotificationsStore()
 const auth = useAuthStore()
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
+const localHosts = ['127.0.0.1', 'localhost', '[::1]']
+const localLocation = import.meta.env.DEV &&
+  localHosts.includes(window.location.hostname) &&
+  localHosts.includes(new URL(import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api', window.location.origin).hostname)
+  ? { latitude: 25.54, longitude: -103.44 }
+  : null
 const controller = new AbortController()
 const loading = ref(!useMocks)
 const saving = ref(false)
@@ -151,33 +160,39 @@ const refresh = async () => {
   }
 }
 
-const shareLocation = async () => {
+const getBrowserLocation = async () => {
+  if (window.isSecureContext === false) {
+    throw new DiscoveryError('Abre Rate&Rated con una dirección HTTPS para compartir tu ubicación.', 0)
+  }
+  if (!navigator.geolocation) {
+    throw new DiscoveryError('Este navegador no permite compartir tu ubicación.', 0)
+  }
+
+  let position: GeolocationPosition
+  try {
+    position = await new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, maximumAge: 60000 })
+    })
+  } catch (cause) {
+    const messages: Record<number, string> = {
+      1: 'La ubicación está bloqueada. Permítela en los ajustes de este sitio y vuelve a intentarlo.',
+      2: 'Tu dispositivo no pudo determinar la ubicación. Activa los servicios de localización y vuelve a intentarlo.',
+      3: 'La ubicación tardó demasiado. Vuelve a intentarlo o prueba desde tu celular.',
+    }
+    throw new DiscoveryError(messages[(cause as GeolocationPositionError)?.code] ?? 'No pudimos obtener tu ubicación.', 0)
+  }
+  return position.coords
+}
+
+const shareLocation = async (testLocation?: { latitude: number; longitude: number } | null) => {
   const token = auth.token
   if (!token || changingLocation.value) return
   error.value = ''
-  if (window.isSecureContext === false) {
-    error.value = 'Abre Rate&Rated con una dirección HTTPS para compartir tu ubicación.'
-    return
-  }
-  if (!navigator.geolocation) {
-    error.value = 'Este navegador no permite compartir tu ubicación.'
-    return
-  }
-
   changingLocation.value = true
   try {
-    const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000 })
-    }).catch((cause: GeolocationPositionError) => {
-      const messages: Record<number, string> = {
-        1: 'La ubicación está bloqueada. Permítela en los ajustes de este sitio y vuelve a intentarlo.',
-        2: 'Tu dispositivo no pudo determinar la ubicación. Activa los servicios de localización y vuelve a intentarlo.',
-        3: 'La ubicación tardó demasiado. Vuelve a intentarlo o prueba desde tu celular.',
-      }
-      throw new DiscoveryError(messages[cause.code] ?? 'No pudimos obtener tu ubicación.', 0)
-    })
+    const coordinates = testLocation ?? await getBrowserLocation()
     if (controller.signal.aborted || token !== auth.token) return
-    await shareDiscoveryLocation(token, position.coords, controller.signal)
+    await shareDiscoveryLocation(token, coordinates, controller.signal)
     await refresh()
   } catch (cause) {
     showError(cause)
@@ -451,6 +466,16 @@ onBeforeUnmount(() => {
   padding: 12px 16px;
   margin-top: 6px;
   letter-spacing: 0.02em;
+}
+
+.location-test {
+  border: 1px solid var(--rm-border);
+  border-radius: 999px;
+  padding: 11px 16px;
+  background: var(--rm-bg);
+  color: var(--rm-text);
+  font: inherit;
+  cursor: pointer;
 }
 
 .location-card .location-note {

@@ -5,6 +5,8 @@
       <strong>{{ labels[invitation.status] }}</strong>
       <time :datetime="invitation.startsAt">{{ formatDateTime(Date.parse(invitation.startsAt)) }}</time>
       <p v-if="invitation.manualPlace">{{ invitation.manualPlace }}</p>
+      <a v-else-if="invitation.placeCoordinates" :href="openStreetMapLink(invitation.placeCoordinates)"
+        target="_blank" rel="noopener">{{ invitation.placeName }} · Ver mapa</a>
       <a v-else-if="invitation.placeId" :href="mapLink(invitation.placeId)" target="_blank" rel="noopener">Ver lugar en el mapa</a>
       <p v-if="invitation.note">{{ invitation.note }}</p>
       <template v-if="invitation.awaitingYourResponse">
@@ -26,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import { openStreetMapLink } from '../../services/datePlaces'
 import DateCheckin from './DateCheckin.vue'
 import { ref, watch } from 'vue'
 import { useAuthStore } from '../../stores/auth'

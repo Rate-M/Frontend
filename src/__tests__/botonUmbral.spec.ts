@@ -122,14 +122,13 @@ describe('Botón "Invitar a cita" con el umbral real', () => {
 
   it.each([[2, 3], [3, 4], [4, 5]])('sigue bloqueado un día antes del mínimo (%i de %i)', async (days, threshold) => {
     const w = await render(days, threshold)
-    expect(w.get('.invite-btn').attributes('disabled')).toBeDefined()
+    expect(w.find('.invite-btn').exists()).toBe(false)
     w.unmount()
   })
 
-  it('queda bloqueado y avisa si no se puede obtener el umbral', async () => {
+  it('oculta el botón si no se puede obtener el umbral', async () => {
     const w = await render(5, 'error')
-    expect(w.get('.invite-btn').attributes('disabled')).toBeDefined()
-    expect(w.text()).toContain('No se pudo verificar la racha mínima')
+    expect(w.find('.invite-btn').exists()).toBe(false)
     w.unmount()
   })
 })

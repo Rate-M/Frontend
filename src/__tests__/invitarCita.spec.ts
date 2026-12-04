@@ -9,12 +9,13 @@ import { createInvitation, InvitationError } from '../services/dateInvitations'
 import { useAuthStore } from '../stores/auth'
 import { useChatStore } from '../stores/chat'
 import { useDatesStore } from '../stores/dates'
-import type { Conversation } from '../types/chat'
+import { loadConversations } from '../services/conversations'
 
 const threshold = ref<number | null>(3)
 vi.mock('../composables/useStreakThreshold', () => ({
   useStreakThreshold: () => ({ threshold, loading: ref(false) }),
 }))
+vi.mock('../services/conversations', () => ({ loadConversations: vi.fn() }))
 vi.mock('../services/datePlaces', () => ({
   loadDatePlaces: vi.fn(async () => [{ id: 'g-1', name: 'Café Central', category: 'cafe', address: 'Calle 1' }]),
 }))
@@ -101,18 +102,13 @@ describe('Store de citas: enviar invitación', () => {
 })
 
 describe('Pantalla "Nueva cita"', () => {
-  const day = (daysAgo: number, from: 'me' | 'them') => {
-    const d = new Date(); d.setDate(d.getDate() - daysAgo); d.setHours(10, from === 'me' ? 0 : 1, 0, 0)
-    return { id: `${from}-${daysAgo}`, from, text: 'hola', sentAt: d.getTime() }
-  }
-  const streakOf = (n: number) => Array.from({ length: n }, (_, i) => [day(i, 'me'), day(i, 'them')]).flat()
-  const conv = (id: string, name: string, days: number): Conversation =>
-    ({ id, name, photo: '', online: false, unread: 0, messages: streakOf(days) })
-
   async function render(query = '') {
     const pinia = createPinia()
     useAuthStore(pinia).login('jwt', { id: 'yo' })
-    useChatStore(pinia).conversations = [conv('listo', 'Alex', 4), conv('nuevo', 'Sofi', 1)]
+    vi.mocked(loadConversations).mockResolvedValue([
+      { id: 'listo', name: 'Alex', photo: '', online: false, unread: 0, messages: [], streakDays: 4 },
+      { id: 'nuevo', name: 'Sofi', photo: '', online: false, unread: 0, messages: [], streakDays: 1 },
+    ])
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/chat/:id', component: { template: '<div/>' } }],
@@ -132,7 +128,7 @@ describe('Pantalla "Nueva cita"', () => {
     const { wrapper } = await render()
     expect(byText(wrapper, '.person', 'Alex').attributes('disabled')).toBeUndefined()
     expect(byText(wrapper, '.person', 'Sofi').attributes('disabled')).toBeDefined()
-    expect(wrapper.text()).toContain('Se desbloquea al llegar a 3 días')
+    expect(byText(wrapper, '.person', 'Sofi').text()).toContain('1/3')
   })
 
   it('el botón de enviar sigue deshabilitado hasta elegir persona, lugar, día y hora', async () => {
@@ -142,9 +138,9 @@ describe('Pantalla "Nueva cita"', () => {
     await byText(wrapper, '.person', 'Alex').trigger('click')
     await byText(wrapper, '.place', 'Café Central').trigger('click')
     expect(submit().attributes('disabled')).toBeDefined()
-    await wrapper.findAll('.chips')[0]!.findAll('.chip')[1]!.trigger('click')
+    await wrapper.findAll('.chips')[1]!.findAll('.chip')[1]!.trigger('click')
     expect(submit().attributes('disabled')).toBeDefined()
-    await wrapper.findAll('.chips')[1]!.findAll('.chip')[0]!.trigger('click')
+    await wrapper.findAll('.chips')[2]!.findAll('.chip')[0]!.trigger('click')
     expect(submit().attributes('disabled')).toBeUndefined()
     expect(wrapper.get('.summary').text()).toContain('Alex')
     expect(wrapper.get('.summary').text()).toContain('Café Central')
@@ -156,8 +152,8 @@ describe('Pantalla "Nueva cita"', () => {
     const { wrapper, replace } = await render()
     await byText(wrapper, '.person', 'Alex').trigger('click')
     await byText(wrapper, '.place', 'Café Central').trigger('click')
-    await wrapper.findAll('.chips')[0]!.findAll('.chip')[1]!.trigger('click')
-    await wrapper.findAll('.chips')[1]!.findAll('.chip')[4]!.trigger('click') /
+    await wrapper.findAll('.chips')[1]!.findAll('.chip')[1]!.trigger('click')
+    await wrapper.findAll('.chips')[2]!.findAll('.chip')[4]!.trigger('click')
     await wrapper.get('#note').setValue('¡Te va a gustar!')
     await wrapper.get('.btn-primary').trigger('click')
     await flushPromises()
@@ -175,8 +171,8 @@ describe('Pantalla "Nueva cita"', () => {
     const { wrapper, replace } = await render()
     await byText(wrapper, '.person', 'Alex').trigger('click')
     await byText(wrapper, '.place', 'Café Central').trigger('click')
-    await wrapper.findAll('.chips')[0]!.findAll('.chip')[1]!.trigger('click')
-    await wrapper.findAll('.chips')[1]!.findAll('.chip')[0]!.trigger('click')
+    await wrapper.findAll('.chips')[1]!.findAll('.chip')[1]!.trigger('click')
+    await wrapper.findAll('.chips')[2]!.findAll('.chip')[0]!.trigger('click')
     await wrapper.get('.btn-primary').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('[role="alert"]').map((a) => a.text())).toContain('Ya tienes una invitación pendiente')

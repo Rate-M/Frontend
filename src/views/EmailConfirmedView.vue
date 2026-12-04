@@ -11,25 +11,6 @@
         </div>
       </section>
 
-      <section v-else-if="state === 'success'" class="state" role="status">
-        <div class="result-icon success">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2.5" />
-            <path d="M3.5 6.5l8.5 6 8.5-6" />
-          </svg>
-        </div>
-        <div class="form-header">
-          <h1>Correo confirmado</h1>
-          <p>
-            Ya confirmamos tu correo. El siguiente paso es verificar tu identidad para terminar de
-            crear tu cuenta.
-          </p>
-        </div>
-        <button type="button" class="btn-primary" @click="router.push(useMocks ? '/verificacion' : '/login')">
-          Continuar
-        </button>
-      </section>
-
       <section v-else class="state" role="alert">
         <div class="result-icon error">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -59,7 +40,7 @@ import { useRoute, useRouter } from 'vue-router'
 import logoUrl from '../assets/Logo Rate&Rated Dating con Corazones copy.png'
 import { useAuthStore } from '../stores/auth'
 
-type State = 'checking' | 'success' | 'expired' | 'error'
+type State = 'checking' | 'expired' | 'error'
 const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
 const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
@@ -78,13 +59,17 @@ const confirmEmail = async () => {
   }
   if (useMocks) {
     authStore.setEmailVerified()
-    state.value = 'success'
+    await router.replace('/verificacion')
     return
   }
 
   try {
     const response = await fetch(`${apiUrl}/auth/verify-email?token=${encodeURIComponent(token)}`)
-    state.value = response.ok ? 'success' : response.status === 400 ? 'expired' : 'error'
+    if (response.ok) {
+      await router.replace('/verificacion')
+      return
+    }
+    state.value = response.status === 400 ? 'expired' : 'error'
   } catch {
     state.value = 'error'
   }

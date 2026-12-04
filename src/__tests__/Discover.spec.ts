@@ -49,7 +49,11 @@ it('carga perfiles reales, conserva la tarjeta si falla el envío y muestra el m
   }
 })
 
-it('pide la ubicación solo tras autorizar, registra el consentimiento y deja la revocación en Ajustes', async () => {
+it.each([
+  ['Autorizar y compartir ubicación', 1],
+  ['Usar Torreón como ubicación de prueba', 0],
+])('guarda la ubicación con la opción %s y deja la revocación en Ajustes', async (label, gpsCalls) => {
+  vi.stubGlobal('location', new URL('http://127.0.0.1:4174/descubrir'))
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'LOCATION_REQUIRED' }), { status: 409 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ type: 'location' })))
@@ -65,9 +69,9 @@ it('pide la ubicación solo tras autorizar, registra el consentimiento y deja la
     await flushPromises()
     expect(getCurrentPosition).not.toHaveBeenCalled()
     const button = (label: string) => view.findAll('button').find((entry) => entry.text() === label)!
-    await button('Autorizar y compartir ubicación').trigger('click')
+    await button(label).trigger('click')
     await flushPromises()
-    expect(getCurrentPosition).toHaveBeenCalledTimes(1)
+    expect(getCurrentPosition).toHaveBeenCalledTimes(gpsCalls)
     expect(fetchMock).toHaveBeenNthCalledWith(2, expect.stringMatching(/\/consents\/location$/), expect.objectContaining({
       method: 'POST',
     }))
