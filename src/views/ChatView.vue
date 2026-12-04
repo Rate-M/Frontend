@@ -87,7 +87,12 @@
               <strong>{{ m.reply.from === 'me' ? 'Tú' : conv.name }}</strong>
               <span>{{ m.reply.text }}</span>
             </blockquote>
-            <p>{{ m.text }}</p>
+            <ViewOncePhoto v-if="m.viewOnce && !store.useMocks" class="message-photo" :path="messagePhotoPath(conv.id, m.id)"
+              :mine="m.from === 'me'" :opened="m.viewOnce.opened" :expired="m.viewOnce.expired"
+              @opened="markViewOnceOpened(conv.id, m)" />
+            <PrivatePhoto v-else-if="m.photo && !store.useMocks" class="message-photo" :path="messagePhotoPath(conv.id, m.id)"
+              :alt="m.from === 'me' ? 'Foto que enviaste' : 'Foto de ' + conv.name" @loaded="scrollToBottom(false)" />
+            <p v-if="m.text">{{ m.text }}</p>
             <span class="meta">
               <span v-if="favorites.includes(m.id)" role="img" aria-label="Favorito">★</span>
               {{ formatHour(m.sentAt) }}
@@ -109,20 +114,42 @@
       <p v-if="sendError" role="alert">{{ sendError }}</p>
       <p v-if="!store.useMocks && !connected && !sendError" role="status">Conectando al chat…</p>
       <div v-if="replying" class="reply-preview">
-        <div><strong>Respondiendo a {{ replying.from === 'me' ? 'ti' : conv.name }}</strong><p>{{ replying.text }}</p></div>
+        <div><strong>Respondiendo a {{ replying.from === 'me' ? 'ti' : conv.name }}</strong><p>{{ messageSummary(replying) }}</p></div>
         <button type="button" aria-label="Cancelar respuesta" @click="replying = null">×</button>
       </div>
+      <div v-if="photo" class="photo-preview">
+        <img :src="photo.url" alt="Foto que vas a enviar" />
+        <div><strong>{{ viewOnce ? 'Foto de una vez' : 'Foto lista para enviar' }}</strong>
+          <p>{{ viewOnce ? 'Se abre 1 vez' : photo.file.name }}</p></div>
+        <button type="button" class="view-once-toggle" :aria-pressed="viewOnce" :disabled="sending"
+          title="Solo se podrá abrir una vez" @click="viewOnce = !viewOnce">
+          <span class="badge" aria-hidden="true">1</span> Ver una vez
+        </button>
+        <button type="button" class="remove-photo" aria-label="Quitar foto" :disabled="sending" @click="clearPhoto">×</button>
+      </div>
       <form class="composer" @submit.prevent="send">
+        <template v-if="!store.useMocks">
+          <input ref="photoInput" class="photo-input" type="file" accept="image/jpeg,image/png"
+            tabindex="-1" aria-hidden="true" @change="choosePhoto" />
+          <button type="button" class="attach-btn" aria-label="Adjuntar foto" title="Adjuntar foto"
+            :disabled="sending || !connected" @click="photoInput?.click()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <circle cx="9" cy="10" r="1.6" />
+              <path d="m21 16-5-5-9 8" />
+            </svg>
+          </button>
+        </template>
         <input
           ref="composerInput"
           v-model="text"
           type="text"
           maxlength="500"
-          placeholder="Escribe un mensaje..."
+          :placeholder="photo ? 'Agrega un comentario (opcional)' : 'Escribe un mensaje...'"
           aria-label="Mensaje"
           autocomplete="off"
         />
-        <button type="submit" class="send-btn" :disabled="!text.trim() || sending || (!store.useMocks && !connected)" aria-label="Enviar mensaje">
+        <button type="submit" class="send-btn" :disabled="(!text.trim() && !photo) || sending || (!store.useMocks && !connected)" :aria-label="photo ? 'Enviar foto' : 'Enviar mensaje'">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
@@ -164,7 +191,12 @@ import StreakBanner from '../components/chat/StreakBanner.vue'
 import ChatInvitations from '../components/dates/ChatInvitations.vue'
 import DateInvitations from '../components/dates/DateInvitations.vue'
 import { io, type Socket } from 'socket.io-client'
-import { loadHistory, messageFromApi, type ApiMessage } from '../services/conversations'
+import PrivatePhoto from '../components/media/PrivatePhoto.vue'
+import ViewOncePhoto from '../components/chat/ViewOncePhoto.vue'
+import {
+  loadHistory, messageFromApi, messagePhotoPath, sendPhotoMessage,
+  MESSAGE_PHOTO_MAX_BYTES, MESSAGE_PHOTO_TYPES, type ApiMessage,
+} from '../services/conversations'
 import type { ChatMessage } from '../types/chat'
 import { useAuthStore } from '../stores/auth'
 import { useChatStore } from '../stores/chat'
@@ -195,6 +227,70 @@ const isRead = (message: ChatMessage) => {
 const typing = computed(() => !!conv.value && store.typingId === conv.value.id)
 
 const text = ref('')
+const photoInput = ref<HTMLInputElement | null>(null)
+const photo = ref<{ file: File; url: string } | null>(null)
+const viewOnce = ref(false)
+let pendingPhoto: {
+  matchId: string; file: File; text: string; clientMessageId: string; replyTo?: string; viewOnce: boolean
+} | undefined
+const messageSummary = (message: ChatMessage) =>
+  message.text || (message.viewOnce ? 'Foto de una vez' : message.photo ? 'Foto' : '')
+
+function markViewOnceOpened(id: string, message: ChatMessage) {
+  if (message.viewOnce) mergeMessages(id, [{ ...message, viewOnce: { ...message.viewOnce, opened: true } }])
+}
+
+function clearPhoto() {
+  if (photo.value) URL.revokeObjectURL(photo.value.url)
+  photo.value = null
+  viewOnce.value = false
+  pendingPhoto = undefined
+  if (photoInput.value) photoInput.value.value = ''
+}
+
+function choosePhoto(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (!MESSAGE_PHOTO_TYPES.includes(file.type) || file.size > MESSAGE_PHOTO_MAX_BYTES) {
+    sendError.value = 'Elige una foto JPG o PNG de máximo 5 MB.'
+    return
+  }
+  clearPhoto()
+  sendError.value = ''
+  photo.value = { file, url: URL.createObjectURL(file) }
+  composerInput.value?.focus()
+}
+
+async function sendPhoto(id: string, clean: string, quoted: ChatMessage | null) {
+  const selected = photo.value
+  const token = auth.token
+  if (!selected || !token) return
+  if (pendingPhoto?.matchId !== id || pendingPhoto.file !== selected.file ||
+    pendingPhoto.text !== clean || pendingPhoto.replyTo !== quoted?.id || pendingPhoto.viewOnce !== viewOnce.value) {
+    pendingPhoto = {
+      matchId: id, file: selected.file, text: clean, clientMessageId: randomUuid(), viewOnce: viewOnce.value,
+      ...(quoted ? { replyTo: quoted.id } : {}),
+    }
+  }
+  const attempt = pendingPhoto
+  const connection = socket
+  sendError.value = ''
+  sending.value = true
+  try {
+    const message = await sendPhotoMessage(token, id, attempt, attempt.file)
+    if (socket !== connection) return
+    mergeMessages(id, [messageFromApi(message, auth.user.id)])
+    if (photo.value === selected) clearPhoto()
+    if (text.value.trim() === clean) text.value = ''
+    if (replying.value === quoted) replying.value = null
+  } catch (error) {
+    if (socket === connection) sendError.value = error instanceof Error ? error.message : 'No pudimos enviar la foto.'
+  } finally {
+    if (socket === connection) sending.value = false
+  }
+}
 const composerInput = ref<HTMLInputElement | null>(null)
 const replying = ref<ChatMessage | null>(null)
 const actionMessage = ref<ChatMessage | null>(null)
@@ -357,10 +453,11 @@ const markVisibleRead = async () => {
 const send = async () => {
   const id = conv.value?.id
   const clean = text.value.trim()
-  if (!id || !clean || sending.value) return
+  if (!id || (!clean && !photo.value) || sending.value) return
   const quoted = replying.value
+  if (photo.value && !store.useMocks) return sendPhoto(id, clean, quoted)
   if (store.useMocks) {
-    store.sendMessage(id, clean, quoted ? { messageId: quoted.id, from: quoted.from, text: quoted.text } : undefined)
+    store.sendMessage(id, clean, quoted ? { messageId: quoted.id, from: quoted.from, text: messageSummary(quoted) } : undefined)
     replying.value = null
     text.value = ''
     return
@@ -433,6 +530,7 @@ watch([() => route.params.id, () => auth.token, retryConnection], async ([id, to
     sending.value = false
     sendError.value = ''
     text.value = ''
+    clearPhoto()
     reading = undefined
   })
   await store.refresh(id)
@@ -470,6 +568,13 @@ watch([() => route.params.id, () => auth.token, retryConnection], async ([id, to
   connection.on('message:new', (message: ApiMessage) => {
     if (message.matchId === id) mergeMessages(id, [messageFromApi(message, userId)])
   })
+  connection.on('message:updated', (message: ApiMessage) => {
+    if (message.matchId !== id) return
+    const current = store.getById(id)?.messages.find((item) => item.id === message.id)
+    const updated = messageFromApi(message, userId)
+    if (current?.status) updated.status = current.status
+    mergeMessages(id, [updated])
+  })
 }, { immediate: true })
 
 watch(() => conv.value?.messages, () => { void markVisibleRead() }, { flush: 'post' })
@@ -484,6 +589,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   clearGesture()
+  clearPhoto()
   document.removeEventListener('visibilitychange', markVisibleRead)
   window.removeEventListener('focus', markVisibleRead)
 })
@@ -825,6 +931,21 @@ a.who:hover h1 { color: var(--rm-accent-dark); }
 .message-bubble { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
 .quoted-message { display: grid; gap: 3px; margin-bottom: 6px; padding: 6px 8px; border-inline-start: 3px solid currentColor; border-radius: 6px; background: #14121412; }
 .quoted-message span, .reply-preview p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.photo-preview { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--rm-btn-secondary); }
+.photo-preview img { width: 52px; height: 52px; flex: none; border-radius: 10px; object-fit: cover; }
+.photo-preview > div { flex: 1; min-width: 0; }
+.photo-preview p { overflow: hidden; color: var(--rm-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.photo-preview .remove-photo { min-width: 44px; min-height: 44px; border: 0; background: transparent; font-size: 22px; cursor: pointer; }
+.view-once-toggle { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--rm-border); border-radius: 999px; background: var(--rm-bg); color: var(--rm-text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.view-once-toggle[aria-pressed='true'] { border-color: var(--rm-accent); background: var(--rm-accent); color: white; }
+.view-once-toggle:focus-visible { outline: 2px solid var(--rm-accent); outline-offset: 2px; }
+.view-once-toggle .badge { display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px dashed currentColor; border-radius: 50%; font-size: 10px; font-weight: 600; }
+.photo-input { display: none; }
+.attach-btn { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--rm-text-secondary); cursor: pointer; }
+.attach-btn:hover:not(:disabled) { background: var(--rm-btn-secondary); color: var(--rm-accent); }
+.attach-btn:focus-visible { outline: 2px solid var(--rm-accent); outline-offset: 2px; }
+.attach-btn:disabled { opacity: .45; cursor: not-allowed; }
+.message-photo { margin-bottom: 4px; }
 .reply-preview { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 16px; background: var(--rm-btn-secondary); }
 .reply-preview > div { min-width: 0; }
 .reply-preview button { min-width: 44px; min-height: 44px; border: 0; background: transparent; font-size: 22px; cursor: pointer; }

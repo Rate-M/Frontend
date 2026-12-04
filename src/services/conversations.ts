@@ -8,6 +8,8 @@ export interface ApiMessage {
   id: string
   senderId: string
   text: string
+  photo?: boolean
+  viewOnce?: { opened: boolean; expired: boolean }
   createdAt: string
   reply?: { messageId: string; senderId: string; text: string }
 }
@@ -50,6 +52,8 @@ export function messageFromApi(message: ApiMessage, userId: string): ChatMessage
   const from = message.senderId === userId ? 'me' : 'them'
   return {
     id: message.id, from, text: message.text, sentAt: Date.parse(message.createdAt),
+    ...(message.photo ? { photo: true } : {}),
+    ...(message.viewOnce ? { viewOnce: { ...message.viewOnce } } : {}),
     ...(from === 'me' ? { status: 'sent' } : {}),
     ...(message.reply ? { reply: {
       messageId: message.reply.messageId,
@@ -114,4 +118,29 @@ export async function deleteMatch(token: string, matchId: string) {
     const data = await response.json().catch(() => null)
     throw new Error(data?.message ?? 'No pudimos deshacer el match.')
   }
+}
+
+export const MESSAGE_PHOTO_TYPES = ['image/jpeg', 'image/png']
+export const MESSAGE_PHOTO_MAX_BYTES = 5 * 1024 * 1024
+
+export function messagePhotoPath(matchId: string, messageId: string) {
+  return '/matches/' + encodeURIComponent(matchId) + '/messages/' + encodeURIComponent(messageId) + '/photo'
+}
+
+export async function sendPhotoMessage(
+  token: string, matchId: string,
+  fields: { clientMessageId: string; text?: string; replyTo?: string; viewOnce?: boolean }, photo: File,
+): Promise<ApiMessage> {
+  const body = new FormData()
+  body.set('clientMessageId', fields.clientMessageId)
+  if (fields.text) body.set('text', fields.text)
+  if (fields.replyTo) body.set('replyTo', fields.replyTo)
+  if (fields.viewOnce) body.set('viewOnce', 'true')
+  body.set('photo', photo)
+  const response = await fetch(apiUrl + '/matches/' + encodeURIComponent(matchId) + '/messages/photo', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token }, body,
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !data?.message) throw new Error(data?.message ?? 'No pudimos enviar la foto.')
+  return data.message
 }

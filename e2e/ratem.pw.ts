@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test'
 
 async function capture(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(name + '.png')
@@ -211,7 +211,101 @@ test('Soporte comprueba el marcador y publica un lugar con fotos', async ({ page
     const photo = member.getByRole('img', { name: 'Foto 1 de Lugar con foto de prueba' })
     await expect(photo).toBeVisible()
     await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    const pagesBefore = member.context().pages().length
+    await member.getByRole('button', { name: 'Ver foto 1 de lugar con foto de prueba en grande' }).click()
+    const viewer = member.getByRole('dialog', { name: 'Fotos de Lugar con foto de prueba' })
+    await expect(viewer.getByRole('img', { name: 'Foto 1 de Lugar con foto de prueba' })).toBeVisible()
+    expect(member.context().pages()).toHaveLength(pagesBefore)
+    await member.keyboard.press('Escape')
+    await expect(viewer).toBeHidden()
   } finally {
     await member.close()
+  }
+})
+
+async function openChatPair(browser: Browser) {
+  const sender = await browser.newPage()
+  const recipient = await browser.newPage()
+  await signIn(sender, 'cita-a')
+  await sender.goto('/chats')
+  await sender.locator('a[href^="/chat/"]').first().click()
+  await expect(sender).toHaveURL(/\/chat\/[a-f0-9]{24}$/)
+  await expect(sender.getByRole('button', { name: 'Adjuntar foto' })).toBeEnabled()
+
+  await signIn(recipient, 'cita-b')
+  // Si la prueba corre sola, la segunda cuenta todavía no tiene perfil y la app pide crearlo.
+  if (/\/perfil\/crear$/.test(recipient.url())) {
+    await recipient.locator('input[type=file]').setInputFiles('src/assets/logo.png')
+    await recipient.getByLabel('Nombre para mostrar').fill('Segunda cuenta de prueba')
+    await recipient.getByLabel('Fecha de nacimiento').fill('1995-05-01')
+    await recipient.locator('input[name=pf-looking-for]').first().check()
+    await recipient.getByRole('group', { name: 'Me interesan' }).getByRole('checkbox').first().check()
+    await recipient.locator('#pf-terms').check()
+    await recipient.getByRole('button', { name: 'Crear perfil' }).click()
+    await expect(recipient.getByRole('heading', { name: '¡Tu perfil está listo!' })).toBeVisible()
+  }
+  await recipient.goto(sender.url())
+  await expect(recipient.getByRole('button', { name: 'Adjuntar foto' })).toBeEnabled()
+
+  return { sender, recipient }
+}
+
+test('una persona envía una foto en el chat y su match la recibe', async ({ browser }) => {
+  const { sender, recipient } = await openChatPair(browser)
+  try {
+    await sender.locator('form.composer input[type=file]').setInputFiles('src/assets/logo.png')
+    await expect(sender.getByRole('img', { name: 'Foto que vas a enviar' })).toBeVisible()
+    await sender.getByRole('textbox', { name: 'Mensaje' }).fill('Mira esta foto')
+    await sender.getByRole('button', { name: 'Enviar foto' }).click()
+
+    const sent = sender.getByRole('img', { name: 'Foto que enviaste' })
+    await expect(sent).toBeVisible()
+    await expect.poll(() => sent.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await expect(sender.getByRole('img', { name: 'Foto que vas a enviar' })).toHaveCount(0)
+
+    const received = recipient.getByRole('img', { name: /^Foto de / }).first()
+    await expect(received).toBeVisible()
+    await expect.poll(() => received.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await expect(recipient.getByText('Mira esta foto')).toBeVisible()
+    await recipient.getByRole('button', { name: /^Ver foto de .* en grande$/ }).first().click()
+    await expect(recipient.getByRole('dialog', { name: /^Foto de / })).toBeVisible()
+    await recipient.getByRole('button', { name: 'Cerrar foto' }).click()
+
+    await recipient.goto('/chats')
+    await expect(recipient.getByText('📷 Mira esta foto')).toBeVisible()
+  } finally {
+    await sender.close()
+    await recipient.close()
+  }
+})
+
+test('una foto de una vez solo se puede abrir una vez', async ({ browser }) => {
+  const { sender, recipient } = await openChatPair(browser)
+  try {
+    await sender.locator('form.composer input[type=file]').setInputFiles('src/assets/logo.png')
+    await sender.getByRole('button', { name: 'Ver una vez' }).click()
+    await expect(sender.getByRole('button', { name: 'Ver una vez' })).toHaveAttribute('aria-pressed', 'true')
+    await sender.getByRole('button', { name: 'Enviar foto' }).click()
+    await expect(sender.getByText('Foto de una vez · Enviada').last()).toBeVisible()
+    await expect(sender.getByRole('img', { name: 'Foto de una vez' })).toHaveCount(0)
+
+    const open = recipient.getByRole('button', { name: 'Ver foto · una vez' })
+    await expect(open).toBeVisible()
+    await open.click()
+    const viewer = recipient.getByRole('dialog', { name: 'Foto de una vez' })
+    const image = viewer.getByRole('img', { name: 'Foto de una vez' })
+    await expect(image).toBeVisible()
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    await viewer.getByRole('button', { name: 'Cerrar foto' }).click()
+    await expect(recipient.getByRole('button', { name: 'Ver foto · una vez' })).toHaveCount(0)
+    await expect(recipient.getByText('Foto abierta')).toBeVisible()
+    await expect(sender.getByText('Foto de una vez · Abierta')).toBeVisible()
+
+    await recipient.reload()
+    await expect(recipient.getByText('Foto abierta')).toBeVisible()
+    await expect(recipient.getByRole('button', { name: 'Ver foto · una vez' })).toHaveCount(0)
+  } finally {
+    await sender.close()
+    await recipient.close()
   }
 })

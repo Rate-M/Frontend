@@ -4,6 +4,8 @@ export interface ChatMessage {
   id: string
   from: 'me' | 'them'
   text: string
+  photo?: boolean
+  viewOnce?: { opened: boolean; expired: boolean }
   sentAt: number
   status?: 'sent' | 'read'
   reply?: { messageId: string; from: 'me' | 'them'; text: string }
